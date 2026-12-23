@@ -247,7 +247,7 @@ flowchart LR
   Rel -->|v* tag| Tagged[Versioned release with asset]
 ```
 
-- Runner: `ubuntu-latest` with Temurin JDK 21, Node 22, Android SDK platform 37 + build-tools 37.0.0 installed via `sdkmanager`.
+- Runner: `ubuntu-latest` with Temurin JDK 21, Node 24 (Capacitor CLI 9 requires Node >= 24), and Android SDK packages installed with the preinstalled SDK's `sdkmanager`. The workflow resolves versioned SDK package ids dynamically (for example `platforms;android-37.0`, falling back to the latest available platform/build-tools) and aligns `compileSdk`/`targetSdk`/`buildToolsVersion` before Gradle runs.
 - `permissions: contents: write` lets the workflow create releases with `GH_TOKEN: ${{ github.token }}`.
 - Rolling `latest` release is edited/uploaded in place with `--clobber`, so `https://github.com/kunnuEra/califlex/releases/latest/download/CaliFlex.apk` stays stable.
 - The APK is a debug build (debug keystore) for sideloading. Release signing is a roadmap item and will require keystore secrets in the repository settings.

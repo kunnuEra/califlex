@@ -89,7 +89,7 @@ sequenceDiagram
 | Rep logic | Custom TypeScript engines (`src/lib/repEngine.ts`, `src/lib/repEngine2.ts`) with synthetic-athlete tests |
 | P2P | `trystero` 0.27 (Nostr signaling + WebRTC data channels), `qrcode` for themed pair QR |
 | Native shell | Capacitor 9 (`@capacitor/core`, `@capacitor/android`, `@capacitor/cli`) |
-| CI / Releases | GitHub Actions, Temurin JDK 21, Android SDK 37, Gradle 9, `gh release` |
+| CI / Releases | GitHub Actions, Node 24, Temurin JDK 21, Android SDK platform 37.0 + build-tools 37.0.0, Gradle 9, `gh release` |
 | Docs site | Static pixel-styled site in `docs/` served by GitHub Pages |
 
 ## Project structure
@@ -126,7 +126,7 @@ sequenceDiagram
 
 ## Getting started
 
-Requirements: **Node.js 20+** (CI uses 22), npm, and a modern browser. Camera access needs a **secure context** (`http://localhost` or HTTPS).
+Requirements: **Node.js 24+** (Capacitor CLI 9 requires Node >= 24; CI uses Node 24), npm, and a modern browser. Camera access needs a **secure context** (`http://localhost` or HTTPS).
 
 ```bash
 npm install

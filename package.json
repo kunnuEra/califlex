@@ -4,6 +4,9 @@
   "version": "0.2.0",
   "description": "CaliFlex - AI Rep Arena. Open-source, AI-verified push-up, squat and step counter with anti-cheat rep engine, challenges, ranks and direct P2P chat. On-device pose AI, no accounts, no servers.",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "license": "MIT",
   "author": "Kunal (kunnuEra)",
   "homepage": "https://kunnuera.github.io/califlex/",
