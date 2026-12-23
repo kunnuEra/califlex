@@ -67,7 +67,7 @@ jobs:
           API="$(echo "$PLAT" | sed -E 's#.*android-##; s#\..*##' | tr -cd '0-9')"
           echo "CHOSEN API LEVEL: $API"
           BT_IDS="$(echo "$LIST" | grep -oE 'build-tools;[0-9]+\.[0-9]+\.[0-9]+' | sort -uV)"
-          BT=build-tools;37.0.0
+          BT="build-tools;37.0.0"
           if ! echo "$BT_IDS" | grep -qx "$BT"; then BT="$(echo "$BT_IDS" | tail -n 1 || true)"; fi
           if [ -z "$BT" ]; then echo "No build-tools available"; exit 1; fi
           echo "CHOSEN BUILD-TOOLS: $BT"
