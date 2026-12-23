@@ -49,11 +49,23 @@ jobs:
           echo "SDKM=$SDKM"
           export PATH="$(dirname "$SDKM"):$SDK/platform-tools:$PATH"
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" "platforms;android-37" "platform-tools"
-          if ! "$SDKM" "build-tools;37.0.0"; then
-            BT="$("$SDKM" --list 2>/dev/null | grep -oE 'build-tools;[0-9]+\.[0-9]+\.[0-9]+' | sort -uV | tail -n 1 || true)"
-            echo "build-tools;37.0.0 unavailable, installing latest: $BT"
-            "$SDKM" "$BT"
+          LIST="$("$SDKM" --list 2>/dev/null || true)"
+          AVAIL="$(echo "$LIST" | grep -oE 'platforms;android-[0-9]+' | sed 's/platforms;android-//' | sort -uV)"
+          echo "AVAILABLE PLATFORMS: $(echo $AVAIL)"
+          API=37
+          if ! echo "$AVAIL" | grep -qx "$API"; then API="$(echo "$AVAIL" | tail -n 1)"; fi
+          echo "CHOSEN API: $API"
+          "$SDKM" "platforms;android-$API" "platform-tools"
+          BTS="$(echo "$LIST" | grep -oE 'build-tools;[0-9]+\.[0-9]+\.[0-9]+' | sed 's/build-tools;//' | sort -uV)"
+          echo "AVAILABLE BUILD-TOOLS: $(echo $BTS | tr '\n' ' ')"
+          BT=37.0.0
+          if ! echo "$BTS" | grep -qx "$BT"; then BT="$(echo "$BTS" | tail -n 1)"; fi
+          echo "CHOSEN BUILD-TOOLS: $BT"
+          "$SDKM" "build-tools;$BT"
+          if [ "$API" != "37" ]; then
+            echo "Aligning android/variables.gradle to API $API"
+            sed -i -E "s/compileSdkVersion = 37/compileSdkVersion = $API/; s/targetSdkVersion = 37/targetSdkVersion = $API/" android/variables.gradle
+            grep -E "SdkVersion" android/variables.gradle
           fi
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
