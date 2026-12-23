@@ -1,0 +1,436 @@
+@import "tailwindcss";
+
+/* ============================================================================
+   CALIFLEX × WEBKUX — "KUX PIXEL" design system
+   WebKux Player ke pixel-art bootleg style ka exact port:
+     - zero border-radius, jagah jagah "stepped notches" (clip-path)
+     - 2px hard borders, hard offset shadows
+     - Press Start 2P = labels/headings, VT323 = body
+     - CRT scanlines + vignette + roll bar
+     - saari animation `steps()` me — isliye retro "chunky" feel aati hai
+   ========================================================================= */
+
+@theme inline {
+  /* --- CaliFlex ke purane token naam (components inhi par depend karte hain) --- */
+  --color-bg: var(--bg);
+  --color-surface: var(--panel);
+  --color-surface2: var(--panel2);
+  --color-line: var(--line);
+  --color-ink: var(--paper);
+  --color-muted: var(--dust);
+  --color-accent: var(--accent);
+  --color-accent2: var(--accent2);
+  --color-onaccent: var(--onaccent);
+
+  /* --- WebKux ke apne naam --- */
+  --color-panel: var(--panel);
+  --color-panel2: var(--panel2);
+  --color-line2: var(--line2);
+  --color-paper: var(--paper);
+  --color-dust: var(--dust);
+  --color-blood: var(--blood);
+  --color-mint: var(--mint);
+  --color-yell: var(--accent);
+  --color-yellhot: var(--accent-hot);
+  --color-yelldim: var(--accent-dim);
+
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-px);
+  --font-display: var(--font-px);
+  --font-body: var(--font-body);
+
+  /* VT323 ka x-height chhota hota hai, isliye poora type scale thoda
+     bara kar diya — warna 14px pe pixel font padhne layak nahi rehta.
+     Arbitrary sizes (text-[10px] wala label) is scale se affect NAHI hote,
+     isliye chhote labels apne size pe safe reh jaate hain. */
+  --text-xs: 0.9375rem;
+  --text-sm: 1.125rem;
+  --text-base: 1.3125rem;
+  --text-lg: 1.5rem;
+  --text-xl: 1.75rem;
+  --text-2xl: 2.0625rem;
+  --text-3xl: 2.5rem;
+  --text-4xl: 3rem;
+  --text-5xl: 3.75rem;
+  --text-6xl: 4.5rem;
+  --text-7xl: 5.5rem;
+}
+
+:root {
+  /* WebKux Yellow = default palette (globals.css se exact) */
+  --bg: #070707;
+  --panel: #101010;
+  --panel2: #161616;
+  --line: #292929;
+  --line2: #3a3a3a;
+  --paper: #f2eede;
+  --dust: #98917a;
+  --blood: #ff4d4d;
+  --mint: #3ddc84;
+  --accent: #ffd60a;
+  --accent-hot: #ffe14d;
+  --accent-dim: #8a7300;
+  --accent2: #3ddc84;
+  --onaccent: #070707;
+  --glow: rgba(255, 214, 10, 0.35);
+
+  --font-px: "Press Start 2P", ui-monospace, monospace;
+  --font-body: "VT323", ui-monospace, monospace;
+
+  /* legacy aliases — purane components tootenge nahi */
+  --surface: var(--panel);
+  --surface2: var(--panel2);
+  --border: var(--line);
+  --text: var(--paper);
+  --muted: var(--dust);
+  --font: var(--font-body);
+  --mono: var(--font-px);
+  --r: 0px;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  background: var(--bg);
+  color: var(--paper);
+  font-family: var(--font-body);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+body {
+  margin: 0;
+  letter-spacing: 0.01em;
+}
+::selection {
+  background: var(--accent);
+  color: var(--onaccent);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) var(--bg);
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border: 2px solid var(--bg);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+
+/* ---------------------------------------------------------------------------
+   PIXEL CORNERS — stepped notches, WebKux jaisa
+--------------------------------------------------------------------------- */
+.pixel-corners {
+  clip-path: polygon(
+    0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0,
+    calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px,
+    100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%,
+    8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px)
+  );
+}
+.pixel-corners-sm {
+  clip-path: polygon(
+    0 5px, 5px 5px, 5px 0,
+    calc(100% - 5px) 0, calc(100% - 5px) 5px, 100% 5px,
+    100% calc(100% - 5px), calc(100% - 5px) calc(100% - 5px), calc(100% - 5px) 100%,
+    5px 100%, 5px calc(100% - 5px), 0 calc(100% - 5px)
+  );
+}
+.pixelated {
+  image-rendering: pixelated;
+}
+
+/* `.r` ab radius nahi, notch deta hai — isse poora app ek saath pixel ho jaata hai */
+.r {
+  border-radius: 0;
+}
+.r.pixel,
+.card {
+  clip-path: polygon(
+    0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0,
+    calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px,
+    100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%,
+    8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px)
+  );
+}
+
+/* hard offset shadow — clip-path ki wajah se box-shadow kat jaata,
+   isliye drop-shadow filter use kiya hai jo shape follow karta hai */
+.px-shadow {
+  filter: drop-shadow(6px 6px 0 color-mix(in srgb, var(--accent) 30%, transparent));
+}
+.px-shadow-sm {
+  filter: drop-shadow(3px 3px 0 color-mix(in srgb, var(--accent) 32%, transparent));
+}
+.px-shadow-ink {
+  filter: drop-shadow(4px 4px 0 rgba(0, 0, 0, 0.6));
+}
+
+.card {
+  background: var(--panel);
+  border: 2px solid var(--line);
+  border-radius: 0;
+}
+.card-hot {
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  border-radius: 0;
+}
+.noscroll::-webkit-scrollbar {
+  display: none;
+}
+.noscroll {
+  scrollbar-width: none;
+}
+
+/* ---------------------------------------------------------------------------
+   CRT
+--------------------------------------------------------------------------- */
+.crt-scanlines {
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.028) 0px, rgba(255, 255, 255, 0.028) 1px, transparent 1px, transparent 3px);
+}
+.crt-vignette {
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+}
+@keyframes crt-roll {
+  0% { transform: translateY(-30%); }
+  100% { transform: translateY(130vh); }
+}
+.crt-roll {
+  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--accent) 4%, transparent) 45%, rgba(255, 255, 255, 0.06) 50%, color-mix(in srgb, var(--accent) 4%, transparent) 55%, transparent 100%);
+  height: 22vh;
+  animation: crt-roll 7s linear infinite;
+  pointer-events: none;
+}
+.grid-bg {
+  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(ellipse at top, black 10%, transparent 70%);
+}
+.glow {
+  box-shadow: 0 0 0 2px var(--line), 0 0 28px -6px var(--glow);
+}
+
+/* ---------------------------------------------------------------------------
+   PIXEL ANIMATIONS — sab `steps()` me, taaki motion bhi retro lage
+--------------------------------------------------------------------------- */
+@keyframes blink-hard {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.blink {
+  animation: blink-hard 1s steps(1, end) infinite;
+}
+@keyframes blink-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.blink-soft {
+  animation: blink-soft 1.4s steps(2, end) infinite;
+}
+@keyframes pixel-flicker {
+  0%, 100% { opacity: 1; }
+  92% { opacity: 1; }
+  93% { opacity: 0.6; }
+  94% { opacity: 1; }
+  97% { opacity: 0.8; }
+  98% { opacity: 1; }
+}
+.flicker {
+  animation: pixel-flicker 4s steps(1, end) infinite;
+}
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  50% { box-shadow: 0 0 24px 2px var(--glow); }
+}
+.glow-pulse {
+  animation: glow-pulse 2.2s steps(6, end) infinite;
+}
+@keyframes spin-steps {
+  to { transform: rotate(360deg); }
+}
+.pixel-spin {
+  animation: spin-steps 0.8s steps(8, end) infinite;
+}
+@keyframes pop-steps {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+.pop {
+  animation: pop-steps 0.32s steps(4, end);
+}
+@keyframes rise-steps {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.rise {
+  animation: rise-steps 0.28s steps(4, end) both;
+}
+@keyframes count-in {
+  from { opacity: 0; transform: scale(1.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+.count-in {
+  animation: count-in 0.4s steps(5, end) both;
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(-16px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes toast-out {
+  to { opacity: 0; transform: translateY(-12px); }
+}
+.toast-in {
+  animation: toast-in 0.22s steps(4, end) both;
+}
+.toast-out {
+  animation: toast-out 0.2s steps(3, end) both;
+}
+@keyframes bar-stripes {
+  to { background-position: 20px 0; }
+}
+.stripes {
+  background-image: linear-gradient(45deg, rgba(255, 255, 255, 0.16) 25%, transparent 25%, transparent 50%, rgba(255, 255, 255, 0.16) 50%, rgba(255, 255, 255, 0.16) 75%, transparent 75%, transparent);
+  background-size: 20px 20px;
+  animation: bar-stripes 0.7s steps(8, end) infinite;
+}
+@keyframes ring-steps {
+  0% { box-shadow: 0 0 0 0 var(--glow); }
+  70% { box-shadow: 0 0 0 14px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.ring-pulse {
+  animation: ring-steps 1.6s steps(8, end) infinite;
+}
+
+/* ---------------------------------------------------------------------------
+   TIER GLOW — Bronze/Gold/Platinum/Diamond
+   Level jitna upar, `--tier-speed` utna fast + chamak zyada (JS set karta hai).
+--------------------------------------------------------------------------- */
+@keyframes tier-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  50% { box-shadow: 0 0 var(--tier-glow, 10px) 1px color-mix(in srgb, var(--tier-color) 60%, transparent); }
+}
+@keyframes tier-sheen {
+  0% { transform: translateX(-140%) skewX(-20deg); }
+  55%, 100% { transform: translateX(340%) skewX(-20deg); }
+}
+@keyframes tier-icon {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.14) rotate(-8deg); }
+}
+.tier-badge {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  animation: tier-pulse var(--tier-speed, 3s) steps(6, end) infinite;
+}
+.tier-badge::after {
+  content: "";
+  position: absolute;
+  top: -50%;
+  bottom: -50%;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--tier-color) 75%, white), transparent);
+  animation: tier-sheen var(--tier-speed, 3s) steps(10, end) infinite;
+  pointer-events: none;
+}
+.tier-icon {
+  animation: tier-icon calc(var(--tier-speed, 3s) * 0.8) steps(4, end) infinite;
+}
+
+/* ---------------------------------------------------------------------------
+   Pixel controls
+--------------------------------------------------------------------------- */
+.px-btn {
+  transition: transform 120ms steps(3, end), background-color 120ms steps(3, end), color 120ms steps(3, end), border-color 120ms steps(3, end), filter 120ms steps(3, end);
+  cursor: pointer;
+  user-select: none;
+}
+.px-btn:active {
+  transform: translate(3px, 3px);
+}
+.px-btn:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+input[type="range"].tv-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  height: 20px;
+}
+input[type="range"].tv-range::-webkit-slider-runnable-track {
+  height: 6px;
+  background: var(--line);
+  border: 1px solid var(--line2);
+}
+input[type="range"].tv-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  background: var(--accent);
+  border: 2px solid var(--bg);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+input[type="range"].tv-range::-moz-range-track {
+  height: 6px;
+  background: var(--line);
+  border: 1px solid var(--line2);
+}
+input[type="range"].tv-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 0;
+  background: var(--accent);
+  border: 2px solid var(--bg);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* lambe lists saste karo */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 88px;
+}
+
+input,
+textarea,
+select {
+  outline: none;
+}
+
+/* user ne reduce-motion on kiya ho toh sab shant */
+.reduce-motion .crt-roll,
+.reduce-motion .flicker,
+.reduce-motion .glow-pulse,
+.reduce-motion .blink,
+.reduce-motion .blink-soft,
+.reduce-motion .stripes,
+.reduce-motion .tier-badge,
+.reduce-motion .tier-badge::after,
+.reduce-motion .tier-icon,
+.reduce-motion .ring-pulse,
+.reduce-motion .pixel-spin {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

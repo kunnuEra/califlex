@@ -1,0 +1,836 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CaliFlex — AI Rep Arena | Open-source on-device AI fitness</title>
+  <meta name="description" content="CaliFlex turns your phone camera into an on-device AI coach: AI-verified push-ups, squats and steps with an anti-cheat rep engine, arena challenges, ranks and direct peer-to-peer chat. Free, open source, Android APK." />
+  <meta name="theme-color" content="#070707" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="CaliFlex — AI Rep Arena" />
+  <meta property="og:description" content="On-device AI counts your push-ups, squats and steps, rejects fake reps, and connects friends over encrypted P2P chat. Open source. No accounts. No servers." />
+  <meta property="og:url" content="https://kunnuera.github.io/califlex/" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23070707'/%3E%3Cpath d='M23.8 7.1A12 12 0 1 0 23.8 24.9' fill='none' stroke='%23ffd60a' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M27 11.2v9.6M27 16h-7.5' fill='none' stroke='%23ffd60a' stroke-width='3.2' stroke-linecap='round'/%3E%3Ccircle cx='7' cy='7' r='1.6' fill='%23ffd60a'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #070707;
+      --panel: #101010;
+      --panel2: #161616;
+      --line: #292929;
+      --line2: #3a3a3a;
+      --paper: #f2eede;
+      --soft: #c7c1ab;
+      --dust: #98917a;
+      --blood: #ff4d4d;
+      --mint: #3ddc84;
+      --accent: #ffd60a;
+      --accent-hot: #ffe14d;
+      --accent-dim: #8a7300;
+      --on-accent: #070707;
+      --px: 'Press Start 2P', ui-monospace, monospace;
+      --vt: 'VT323', ui-monospace, monospace;
+      --notch: polygon(0 8px, 8px 8px, 8px 0, calc(100% - 8px) 0, calc(100% - 8px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 8px), 0 calc(100% - 8px));
+      --notch-sm: polygon(0 5px, 5px 5px, 5px 0, calc(100% - 5px) 0, calc(100% - 5px) 5px, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 5px calc(100% - 5px), 0 calc(100% - 5px));
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--paper);
+      font-family: var(--vt);
+      font-size: 21px;
+      line-height: 1.4;
+      overflow-x: hidden;
+      -webkit-font-smoothing: none;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 999;
+      background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 0, rgba(255, 255, 255, 0.028) 1px, transparent 1px, transparent 3px);
+    }
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 998;
+      background: radial-gradient(ellipse at 50% 0%, rgba(255, 214, 10, 0.07), transparent 55%);
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { color: var(--accent-hot); }
+    img, svg { display: block; max-width: 100%; }
+    .wrap { width: min(1140px, 100% - 40px); margin-inline: auto; }
+    .skip { position: absolute; left: -9999px; top: 0; background: var(--accent); color: var(--on-accent); font-family: var(--px); font-size: 10px; padding: 12px 16px; z-index: 1000; }
+    .skip:focus { left: 12px; top: 12px; }
+    :focus-visible { outline: 2px dashed var(--accent-hot); outline-offset: 3px; }
+
+    /* ---------- buttons ---------- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-family: var(--px);
+      font-size: 10px;
+      line-height: 1;
+      letter-spacing: 0.04em;
+      padding: 17px 22px;
+      color: var(--on-accent);
+      background: var(--accent);
+      border: 0;
+      cursor: pointer;
+      text-decoration: none;
+      clip-path: var(--notch-sm);
+      filter: drop-shadow(5px 5px 0 var(--accent-dim));
+      transition: transform 0.12s ease, filter 0.12s ease, background 0.12s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--accent-hot); color: var(--on-accent); transform: translate(2px, 2px); filter: drop-shadow(3px 3px 0 var(--accent-dim)); }
+    .btn:active { transform: translate(5px, 5px); filter: drop-shadow(0 0 0 var(--accent-dim)); }
+    .btn.ghost {
+      color: var(--paper);
+      background: var(--panel2);
+      box-shadow: inset 0 0 0 2px var(--line2);
+      filter: drop-shadow(5px 5px 0 #000);
+    }
+    .btn.ghost:hover { color: var(--accent); background: var(--panel); box-shadow: inset 0 0 0 2px var(--accent); transform: translate(2px, 2px); filter: drop-shadow(3px 3px 0 #000); }
+    .btn.ghost:active { transform: translate(5px, 5px); filter: drop-shadow(0 0 0 #000); }
+    .btn.sm { padding: 12px 14px; font-size: 8px; filter: drop-shadow(3px 3px 0 var(--accent-dim)); }
+    .btn svg { width: 14px; height: 14px; }
+
+    /* ---------- header ---------- */
+    .top {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(7, 7, 7, 0.94);
+      border-bottom: 2px solid var(--line);
+      backdrop-filter: blur(6px);
+    }
+    .bar { display: flex; align-items: center; justify-content: space-between; gap: 18px; height: 70px; }
+    .brand { display: flex; align-items: center; gap: 11px; color: var(--paper); }
+    .brand:hover { color: var(--paper); }
+    .brand-mark {
+      width: 40px; height: 40px; display: grid; place-items: center;
+      background: var(--accent); color: var(--on-accent);
+      clip-path: var(--notch-sm); flex: none;
+    }
+    .brand-mark svg { width: 24px; height: 24px; }
+    .brand-name { display: block; font-family: var(--px); font-size: 13px; line-height: 1; letter-spacing: -0.02em; }
+    .brand-name span { color: var(--accent); }
+    .brand-sub { display: block; font-family: var(--px); font-size: 6px; letter-spacing: 0.3em; color: var(--dust); margin-top: 6px; }
+    .nav { display: flex; align-items: center; gap: 20px; }
+    .nav > a:not(.btn) {
+      font-family: var(--px); font-size: 8px; letter-spacing: 0.06em;
+      color: var(--dust); padding: 8px 0; border-bottom: 2px solid transparent;
+    }
+    .nav > a:not(.btn):hover { color: var(--accent); border-bottom-color: var(--accent); }
+    .menu-btn {
+      display: none; font-family: var(--px); font-size: 8px; color: var(--paper);
+      background: var(--panel2); border: 0; box-shadow: inset 0 0 0 2px var(--line2);
+      padding: 13px 14px; cursor: pointer; clip-path: var(--notch-sm);
+    }
+    .menu-btn:hover { color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+
+    /* ---------- hero ---------- */
+    .hero {
+      position: relative;
+      padding: 64px 0 72px;
+      border-bottom: 2px solid var(--line);
+      background-image:
+        linear-gradient(rgba(255, 214, 10, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 214, 10, 0.035) 1px, transparent 1px);
+      background-size: 34px 34px;
+    }
+    .hero-grid { display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 44px; align-items: center; }
+    .kicker {
+      display: inline-flex; align-items: center; gap: 9px; flex-wrap: wrap;
+      font-family: var(--px); font-size: 8px; letter-spacing: 0.08em; color: var(--accent);
+      background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); padding: 10px 12px;
+      clip-path: var(--notch-sm);
+    }
+    .dot { width: 8px; height: 8px; background: var(--mint); display: inline-block; flex: none; animation: blink 1.6s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0.25; } }
+    h1 {
+      font-family: var(--px); font-weight: 400;
+      font-size: clamp(34px, 6.2vw, 68px); line-height: 1.04; letter-spacing: -0.02em;
+      margin: 26px 0 0; color: var(--paper);
+      text-shadow: 5px 5px 0 var(--accent-dim), 10px 10px 0 #000;
+    }
+    h1 .flex { color: var(--accent); }
+    .hero-sub {
+      font-family: var(--px); font-size: clamp(10px, 1.5vw, 14px); letter-spacing: 0.32em;
+      color: var(--mint); margin: 24px 0 0; display: flex; align-items: center; gap: 12px;
+    }
+    .hero-sub::before { content: ""; width: 26px; height: 4px; background: var(--mint); flex: none; }
+    .hero-copy p.lead { font-size: 24px; color: var(--soft); margin: 20px 0 0; max-width: 560px; }
+    .hero-copy p.lead b { color: var(--paper); font-weight: 400; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 30px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 26px; }
+    .chip {
+      font-family: var(--px); font-size: 7px; letter-spacing: 0.05em; color: var(--dust);
+      background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); padding: 9px 10px;
+      clip-path: var(--notch-sm);
+    }
+    .chip b { color: var(--paper); font-weight: 400; }
+
+    /* ---------- phone mock ---------- */
+    .hero-visual { display: flex; justify-content: center; padding: 18px 22px; position: relative; }
+    .phone {
+      width: min(324px, 100%);
+      background: var(--bg);
+      box-shadow: inset 0 0 0 2px var(--line2);
+      clip-path: var(--notch);
+      filter: drop-shadow(9px 9px 0 #000);
+      padding: 13px;
+      position: relative;
+    }
+    .p-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 10px; border-bottom: 2px solid var(--line); }
+    .p-logo { display: flex; align-items: center; gap: 8px; }
+    .p-logo .m { width: 26px; height: 26px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); clip-path: var(--notch-sm); }
+    .p-logo .m svg { width: 16px; height: 16px; }
+    .p-logo .t { font-family: var(--px); font-size: 8px; line-height: 1; }
+    .p-logo .t span { color: var(--accent); }
+    .p-logo .s { font-family: var(--px); font-size: 4.5px; letter-spacing: 0.26em; color: var(--dust); margin-top: 4px; }
+    .p-xp { font-family: var(--px); font-size: 6px; color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent-dim); padding: 6px 7px; clip-path: var(--notch-sm); background: var(--panel); }
+    .p-tabs { display: flex; gap: 4px; padding: 9px 0 0; }
+    .p-tabs span { flex: 1; text-align: center; font-family: var(--px); font-size: 6px; padding: 7px 0; color: var(--dust); background: var(--panel); clip-path: var(--notch-sm); }
+    .p-tabs span.on { background: var(--accent); color: var(--on-accent); }
+    .p-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 9px; }
+    .p-stat { background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); padding: 8px 7px; clip-path: var(--notch-sm); }
+    .p-stat small { display: block; font-family: var(--px); font-size: 5px; letter-spacing: 0.04em; color: var(--dust); }
+    .p-stat b { display: block; font-family: var(--px); font-size: 13px; margin-top: 7px; color: var(--paper); font-weight: 400; }
+    .p-stat:first-child b { color: var(--accent); }
+    .p-cam {
+      position: relative; margin-top: 9px; height: 232px; overflow: hidden;
+      background:
+        linear-gradient(rgba(61, 220, 132, 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(61, 220, 132, 0.07) 1px, transparent 1px),
+        #0b0d0b;
+      background-size: 22px 22px;
+      box-shadow: inset 0 0 0 2px var(--line);
+      clip-path: var(--notch-sm);
+    }
+    .p-cam .corner { position: absolute; width: 18px; height: 18px; border: 3px solid var(--accent); }
+    .p-cam .c1 { top: 8px; left: 8px; border-right: 0; border-bottom: 0; }
+    .p-cam .c2 { top: 8px; right: 8px; border-left: 0; border-bottom: 0; }
+    .p-cam .c3 { bottom: 8px; left: 8px; border-right: 0; border-top: 0; }
+    .p-cam .c4 { bottom: 8px; right: 8px; border-left: 0; border-top: 0; }
+    .p-cam .badge { position: absolute; top: 12px; left: 34px; font-family: var(--px); font-size: 5.5px; color: var(--mint); letter-spacing: 0.08em; background: rgba(7, 7, 7, 0.8); padding: 4px 5px; }
+    .p-cam svg.body { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .p-rep { position: absolute; left: 14px; bottom: 12px; }
+    .p-rep small { display: block; font-family: var(--px); font-size: 5.5px; color: var(--dust); letter-spacing: 0.1em; }
+    .p-rep b { display: block; font-family: var(--px); font-size: 24px; color: var(--accent); font-weight: 400; margin-top: 6px; text-shadow: 3px 3px 0 #000; }
+    .p-ok { position: absolute; right: 14px; bottom: 14px; font-family: var(--px); font-size: 5.5px; color: var(--mint); box-shadow: inset 0 0 0 2px var(--mint); padding: 6px 6px; background: rgba(7, 7, 7, 0.8); }
+    .p-feedback { margin-top: 9px; background: var(--accent); color: var(--on-accent); font-family: var(--px); font-size: 6.5px; letter-spacing: 0.06em; text-align: center; padding: 10px 6px; clip-path: var(--notch-sm); }
+    .p-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 9px; }
+    .p-actions span { text-align: center; font-family: var(--px); font-size: 5.5px; padding: 10px 2px; color: var(--dust); background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); clip-path: var(--notch-sm); }
+    .p-actions span.on { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+    .p-nav { display: flex; justify-content: space-around; margin-top: 11px; padding-top: 9px; border-top: 2px solid var(--line); }
+    .p-nav span { font-family: var(--px); font-size: 5.5px; color: var(--dust); }
+    .p-nav span.on { color: var(--accent); }
+    .float {
+      position: absolute; z-index: 3; background: var(--panel);
+      font-family: var(--px); font-size: 6px; line-height: 1.6; letter-spacing: 0.05em;
+      padding: 10px 11px; clip-path: var(--notch-sm);
+      box-shadow: inset 0 0 0 2px var(--mint); color: var(--paper);
+      animation: bob 4.5s ease-in-out infinite;
+    }
+    .float b { display: block; color: var(--mint); font-weight: 400; }
+    .float i { display: block; font-style: normal; color: var(--dust); }
+    .float.f1 { top: 2px; right: -2px; }
+    .float.f2 { bottom: 26px; left: -4px; box-shadow: inset 0 0 0 2px var(--accent); animation-delay: -2.2s; }
+    .float.f2 b { color: var(--accent); }
+    @keyframes bob { 50% { transform: translateY(-7px); } }
+
+    /* ---------- ticker ---------- */
+    .ticker { overflow: hidden; border-bottom: 2px solid var(--line); background: var(--panel); padding: 13px 0; }
+    .ticker-track { display: flex; width: max-content; animation: tick 30s linear infinite; }
+    .ticker:hover .ticker-track { animation-play-state: paused; }
+    .ticker-track span { font-family: var(--px); font-size: 8px; letter-spacing: 0.08em; color: var(--dust); padding: 0 16px; white-space: nowrap; }
+    .ticker-track span.em { color: var(--accent); }
+    @keyframes tick { to { transform: translateX(-50%); } }
+
+    /* ---------- sections ---------- */
+    section[id] { scroll-margin-top: 86px; }
+    .section { padding: 78px 0 8px; }
+    .sec-tag { font-family: var(--px); font-size: 8px; letter-spacing: 0.1em; color: var(--accent); }
+    h2 { font-family: var(--px); font-weight: 400; font-size: clamp(19px, 3.1vw, 30px); line-height: 1.45; letter-spacing: -0.01em; margin: 16px 0 0; color: var(--paper); text-shadow: 3px 3px 0 #000; }
+    h2 em { font-style: normal; color: var(--accent); }
+    .sec-sub { font-size: 23px; color: var(--soft); max-width: 720px; margin: 14px 0 0; }
+
+    /* stats */
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 46px 0 10px; }
+    .stat { background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); clip-path: var(--notch); filter: drop-shadow(5px 5px 0 #000); padding: 22px 20px; }
+    .stat b { display: block; font-family: var(--px); font-size: clamp(20px, 2.6vw, 28px); color: var(--accent); font-weight: 400; }
+    .stat span { display: block; font-family: var(--px); font-size: 7.5px; letter-spacing: 0.07em; color: var(--paper); margin-top: 14px; line-height: 1.6; }
+    .stat small { display: block; font-size: 18px; color: var(--dust); margin-top: 6px; line-height: 1.25; }
+
+    /* features */
+    .grid-features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 40px; }
+    .card {
+      background: var(--panel); box-shadow: inset 0 0 0 2px var(--line);
+      clip-path: var(--notch); filter: drop-shadow(6px 6px 0 #000);
+      padding: 22px 20px 24px;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .card:hover { transform: translateY(-4px); box-shadow: inset 0 0 0 2px var(--accent); }
+    .ico {
+      width: 42px; height: 42px; display: grid; place-items: center;
+      background: var(--accent); color: var(--on-accent);
+      clip-path: var(--notch-sm); filter: drop-shadow(3px 3px 0 var(--accent-dim));
+    }
+    .ico svg { width: 22px; height: 22px; }
+    .ico.mint { background: var(--mint); filter: drop-shadow(3px 3px 0 #1c6b3f); }
+    .ico.blood { background: var(--blood); filter: drop-shadow(3px 3px 0 #7a2222); }
+    .card h3 { font-family: var(--px); font-size: 9.5px; line-height: 1.65; font-weight: 400; letter-spacing: 0.03em; color: var(--paper); margin: 18px 0 0; }
+    .card p { font-size: 20px; color: var(--soft); margin: 10px 0 0; }
+    .card p b { color: var(--paper); font-weight: 400; }
+
+    /* how it works */
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 40px; }
+    .step { background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); clip-path: var(--notch); filter: drop-shadow(6px 6px 0 #000); padding: 24px 22px; position: relative; }
+    .step .num { font-family: var(--px); font-size: 22px; color: var(--accent); line-height: 1; }
+    .step h3 { font-family: var(--px); font-size: 10px; font-weight: 400; letter-spacing: 0.04em; color: var(--paper); margin: 18px 0 0; }
+    .step p { font-size: 20px; color: var(--soft); margin: 10px 0 0; }
+    .step p b { color: var(--paper); font-weight: 400; }
+    .p2p { margin-top: 22px; background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); clip-path: var(--notch); filter: drop-shadow(6px 6px 0 #000); padding: 26px 24px 28px; }
+    .p2p-title { font-family: var(--px); font-size: 9px; letter-spacing: 0.06em; color: var(--paper); }
+    .p2p-title span { color: var(--mint); }
+    .flow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: stretch; gap: 12px; margin-top: 22px; }
+    .node { background: var(--bg); box-shadow: inset 0 0 0 2px var(--line2); clip-path: var(--notch-sm); padding: 16px 14px; text-align: center; }
+    .node .tag { display: inline-block; font-family: var(--px); font-size: 6.5px; letter-spacing: 0.08em; color: var(--on-accent); background: var(--accent); padding: 5px 7px; clip-path: var(--notch-sm); }
+    .node.mid .tag { background: var(--mint); }
+    .node strong { display: block; font-family: var(--px); font-size: 8.5px; font-weight: 400; color: var(--paper); margin-top: 13px; line-height: 1.6; }
+    .node small { display: block; font-size: 18px; color: var(--dust); margin-top: 6px; line-height: 1.25; }
+    .arrow { display: grid; place-items: center; font-family: var(--px); font-size: 9px; color: var(--accent); letter-spacing: 0.1em; }
+    .direct {
+      margin-top: 14px; background: var(--accent); color: var(--on-accent);
+      clip-path: var(--notch-sm); padding: 15px 18px; text-align: center;
+      font-family: var(--px); font-size: 8px; line-height: 1.9; letter-spacing: 0.05em;
+    }
+    .direct span { display: block; font-family: var(--vt); font-size: 20px; letter-spacing: 0.02em; line-height: 1.1; margin-top: 3px; }
+    .p2p-note { font-size: 19px; color: var(--dust); margin: 16px 0 0; }
+    .p2p-note b { color: var(--mint); font-weight: 400; }
+
+    /* tech */
+    .stack { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 40px; }
+    .tech { display: flex; align-items: baseline; gap: 12px; background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); clip-path: var(--notch-sm); padding: 15px 16px; }
+    .tech b { font-family: var(--px); font-size: 8px; font-weight: 400; color: var(--accent); white-space: nowrap; }
+    .tech span { font-size: 19px; color: var(--soft); line-height: 1.2; }
+    .arch {
+      margin: 22px 0 0; background: var(--bg); box-shadow: inset 0 0 0 2px var(--line);
+      clip-path: var(--notch); padding: 24px 22px; overflow-x: auto;
+      font-family: var(--vt); font-size: 20px; line-height: 1.28; color: var(--soft);
+      filter: drop-shadow(6px 6px 0 #000);
+    }
+    .arch b { color: var(--accent); font-weight: 400; }
+    .arch i { color: var(--mint); font-style: normal; }
+
+    /* download */
+    .dl-panel {
+      margin-top: 40px; display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 30px;
+      background: var(--panel); box-shadow: inset 0 0 0 2px var(--accent-dim);
+      clip-path: var(--notch); filter: drop-shadow(8px 8px 0 #000); padding: 32px 30px;
+      position: relative;
+    }
+    .dl-left h3 { font-family: var(--px); font-weight: 400; font-size: clamp(16px, 2.2vw, 22px); line-height: 1.5; color: var(--paper); margin: 0; }
+    .dl-left h3 em { font-style: normal; color: var(--accent); }
+    .dl-left p { font-size: 22px; color: var(--soft); margin: 16px 0 0; }
+    .dl-left p b { color: var(--paper); font-weight: 400; }
+    .dl-btns { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 26px; }
+    .install { margin: 24px 0 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+    .install li { display: flex; gap: 11px; font-size: 20px; color: var(--soft); align-items: baseline; }
+    .install li::before { content: ">"; font-family: var(--px); font-size: 8px; color: var(--accent); flex: none; }
+    .meta { background: var(--bg); box-shadow: inset 0 0 0 2px var(--line); clip-path: var(--notch-sm); padding: 6px 18px 10px; align-self: start; }
+    .meta-row { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 12px 0; border-bottom: 1px dashed var(--line2); }
+    .meta-row:last-child { border-bottom: 0; }
+    .meta-row dt { font-family: var(--px); font-size: 6.5px; letter-spacing: 0.08em; color: var(--dust); margin: 0; }
+    .meta-row dd { font-family: var(--vt); font-size: 20px; color: var(--paper); margin: 0; text-align: right; }
+    .meta-row dd.good { color: var(--mint); }
+    .meta-row dd.warn { color: var(--accent); }
+
+    /* roadmap */
+    .road { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 34px; }
+    .road-item { display: flex; align-items: baseline; gap: 12px; background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); clip-path: var(--notch-sm); padding: 14px 16px; font-size: 20px; color: var(--soft); }
+    .road-item b { font-family: var(--px); font-size: 6.5px; font-weight: 400; letter-spacing: 0.06em; padding: 6px 7px; flex: none; clip-path: var(--notch-sm); color: var(--on-accent); background: var(--mint); }
+    .road-item b.next { background: var(--accent); }
+    .road-item b.later { background: var(--line2); color: var(--paper); }
+    .road-item b.soon { background: var(--dust); }
+
+    /* developer */
+    .dev { margin-top: 40px; display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 18px; }
+    .dev-card { background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); clip-path: var(--notch); filter: drop-shadow(6px 6px 0 #000); padding: 28px 26px; display: flex; gap: 22px; align-items: flex-start; }
+    .avatar { width: 92px; height: 92px; flex: none; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); clip-path: var(--notch-sm); filter: drop-shadow(4px 4px 0 var(--accent-dim)); }
+    .avatar svg { width: 52px; height: 52px; }
+    .dev-card h3 { font-family: var(--px); font-weight: 400; font-size: 15px; color: var(--paper); margin: 0; }
+    .dev-handle { font-family: var(--px); font-size: 8px; color: var(--mint); margin-top: 11px; display: inline-block; }
+    .dev-card p { font-size: 21px; color: var(--soft); margin: 14px 0 0; }
+    .dev-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+    .license { background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); clip-path: var(--notch); filter: drop-shadow(6px 6px 0 #000); padding: 28px 26px; }
+    .license .big { font-family: var(--px); font-size: 22px; color: var(--accent); line-height: 1; }
+    .license p { font-size: 19px; color: var(--dust); margin: 16px 0 0; }
+    .license p b { color: var(--paper); font-weight: 400; }
+
+    /* footer */
+    footer { margin-top: 84px; border-top: 2px solid var(--line); background: var(--panel); padding: 34px 0 40px; }
+    .foot-grid { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 22px; align-items: flex-start; }
+    .foot-links { display: flex; flex-wrap: wrap; gap: 18px; font-family: var(--px); font-size: 7.5px; letter-spacing: 0.06em; }
+    .foot-links a { color: var(--dust); }
+    .foot-links a:hover { color: var(--accent); }
+    .foot-note { font-size: 18px; color: var(--dust); max-width: 640px; margin: 20px 0 0; }
+    .foot-copy { font-family: var(--px); font-size: 7px; line-height: 1.9; letter-spacing: 0.05em; color: var(--dust); margin: 0; }
+    .foot-copy b { color: var(--accent); font-weight: 400; }
+
+    /* reveal */
+    .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.5s ease, transform 0.5s ease; }
+    .reveal.in { opacity: 1; transform: none; }
+
+    /* ---------- responsive ---------- */
+    @media (max-width: 1020px) {
+      .nav { gap: 14px; }
+      .nav > a:not(.btn) { font-size: 7px; }
+      .grid-features { grid-template-columns: repeat(2, 1fr); }
+      .stack { grid-template-columns: repeat(2, 1fr); }
+      .hero-grid { gap: 28px; }
+      .float { display: none; }
+    }
+    @media (max-width: 880px) {
+      .menu-btn { display: inline-flex; }
+      .nav {
+        display: none; position: absolute; top: 70px; left: 0; right: 0;
+        flex-direction: column; align-items: stretch; gap: 0;
+        background: var(--panel); border-bottom: 2px solid var(--line); padding: 8px 20px 18px;
+      }
+      .nav.open { display: flex; }
+      .nav > a:not(.btn) { font-size: 9px; padding: 14px 0; border-bottom: 1px dashed var(--line); }
+      .nav > .btn { margin-top: 14px; align-self: flex-start; }
+      .hero { padding: 42px 0 52px; }
+      .hero-grid { grid-template-columns: 1fr; }
+      .hero-visual { padding: 6px 10px 12px; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .steps { grid-template-columns: 1fr; }
+      .flow { grid-template-columns: 1fr; }
+      .arrow { transform: rotate(90deg); padding: 2px 0; }
+      .dl-panel { grid-template-columns: 1fr; padding: 26px 20px; gap: 24px; }
+      .dev { grid-template-columns: 1fr; }
+      .road { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      body { font-size: 20px; }
+      .wrap { width: min(1140px, 100% - 28px); }
+      .grid-features { grid-template-columns: 1fr; }
+      .stack { grid-template-columns: 1fr; }
+      .hero-copy p.lead { font-size: 22px; }
+      .dev-card { flex-direction: column; }
+      .cta-row .btn { flex: 1 1 auto; }
+      .btn { padding: 16px 16px; font-size: 9px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .reveal { opacity: 1; transform: none; }
+    }
+  </style>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="#top" aria-label="CaliFlex home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><path d="M23.8 7.1A12 12 0 1 0 23.8 24.9" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M27 11.2v9.6M27 16h-7.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle cx="7" cy="7" r="1.6" fill="currentColor"/></svg>
+        </span>
+        <span>
+          <span class="brand-name">CALI<span>FLEX</span></span>
+          <span class="brand-sub">AI REP ARENA</span>
+        </span>
+      </a>
+      <nav class="nav" id="nav" aria-label="Main navigation">
+        <a href="#features">FEATURES</a>
+        <a href="#how">HOW IT WORKS</a>
+        <a href="#tech">TECH</a>
+        <a href="#download">DOWNLOAD</a>
+        <a href="https://github.com/kunnuEra/califlex" target="_blank" rel="noopener">GITHUB</a>
+        <a class="btn sm" href="https://github.com/kunnuEra/califlex/releases/latest/download/CaliFlex.apk">GET APK</a>
+      </nav>
+      <button class="menu-btn" id="menuBtn" type="button" aria-controls="nav" aria-expanded="false">MENU</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <span class="kicker"><span class="dot" aria-hidden="true"></span>OPEN SOURCE · ON-DEVICE AI · ANDROID APK</span>
+          <h1><span>CALI</span><span class="flex">FLEX</span></h1>
+          <p class="hero-sub">AI REP ARENA</p>
+          <p class="lead">Your phone camera becomes an <b>on-device AI coach</b>. CaliFlex counts push-ups, squats and steps, <b>rejects fake reps</b> with an anti-cheat rep engine, and links friends over <b>encrypted peer-to-peer chat</b>. No accounts. No servers. No video uploads.</p>
+          <div class="cta-row">
+            <a class="btn" href="https://github.com/kunnuEra/califlex/releases/latest/download/CaliFlex.apk">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+              DOWNLOAD APK
+            </a>
+            <a class="btn ghost" href="https://github.com/kunnuEra/califlex" target="_blank" rel="noopener">VIEW SOURCE</a>
+          </div>
+          <div class="chips">
+            <span class="chip"><b>ANDROID 8.0+</b> SIDELOAD</span>
+            <span class="chip"><b>MIT</b> LICENSE</span>
+            <span class="chip"><b>v0.2.0</b> CI-BUILT APK</span>
+            <span class="chip"><b>14/14</b> ENGINE TESTS</span>
+          </div>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <div class="float f1"><b>REP ENGINE v2</b>14/14 TESTS PASSING<i>3D ANGLE · ONE-EURO · FSM</i></div>
+          <div class="float f2"><b>P2P CONNECTED</b>1 PEER · WEBRTC<i>CODE 482 913 · DTLS</i></div>
+          <div class="phone">
+            <div class="p-head">
+              <div class="p-logo">
+                <span class="m"><svg viewBox="0 0 32 32" fill="none"><path d="M23.8 7.1A12 12 0 1 0 23.8 24.9" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M27 11.2v9.6M27 16h-7.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg></span>
+                <span><span class="t">CALI<span>FLEX</span></span><span class="s">AI REP ARENA</span></span>
+              </div>
+              <span class="p-xp">LV 3 · 1,240 XP</span>
+            </div>
+            <div class="p-tabs"><span class="on">TRAIN</span><span>ARENA</span><span>SOCIAL</span></div>
+            <div class="p-stats">
+              <div class="p-stat"><small>PUSH-UPS</small><b>08</b></div>
+              <div class="p-stat"><small>SQUATS</small><b>12</b></div>
+              <div class="p-stat"><small>STEPS</small><b>1,248</b></div>
+            </div>
+            <div class="p-cam">
+              <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
+              <span class="badge">● AI TRACKING · ON-DEVICE</span>
+              <svg class="body" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid meet" fill="none">
+                <g stroke="#3ddc84" stroke-width="2.2" stroke-linecap="round" opacity="0.9">
+                  <path d="M100 34 L100 54"/>
+                  <path d="M84 58 L116 58"/>
+                  <path d="M84 58 L68 84 L60 114"/>
+                  <path d="M116 58 L132 84 L140 114"/>
+                  <path d="M86 60 L88 112"/>
+                  <path d="M114 60 L112 112"/>
+                  <path d="M88 112 L114 112"/>
+                  <path d="M90 116 L86 146 L86 172"/>
+                  <path d="M110 116 L114 146 L114 172"/>
+                </g>
+                <g fill="#ffd60a">
+                  <circle cx="100" cy="30" r="8" fill="none" stroke="#ffd60a" stroke-width="2.4"/>
+                  <circle cx="84" cy="58" r="3.4"/><circle cx="116" cy="58" r="3.4"/>
+                  <circle cx="68" cy="84" r="3"/><circle cx="132" cy="84" r="3"/>
+                  <circle cx="60" cy="114" r="3.4"/><circle cx="140" cy="114" r="3.4"/>
+                  <circle cx="88" cy="112" r="3"/><circle cx="112" cy="112" r="3"/>
+                  <circle cx="86" cy="146" r="3"/><circle cx="114" cy="146" r="3"/>
+                  <circle cx="86" cy="172" r="3.4"/><circle cx="114" cy="172" r="3.4"/>
+                </g>
+              </svg>
+              <div class="p-rep"><small>REP COUNT</small><b>08</b></div>
+              <span class="p-ok">DEPTH OK</span>
+            </div>
+            <div class="p-feedback">GOOD DEPTH — PUSH UP</div>
+            <div class="p-actions"><span class="on">PUSH-UPS</span><span>SQUATS</span><span>RUN / STEPS</span></div>
+            <div class="p-nav"><span class="on">TRAIN</span><span>ARENA</span><span>SOCIAL</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="ticker" aria-hidden="true">
+      <div class="ticker-track">
+        <span>PUSH-UPS</span><span class="em">■</span><span>SQUATS</span><span class="em">■</span><span>RUN / STEPS</span><span class="em">■</span><span>ANTI-CHEAT REP ENGINE v2</span><span class="em">■</span><span>P2P CHAT</span><span class="em">■</span><span>6 PIXEL THEMES</span><span class="em">■</span><span>NO SERVERS</span><span class="em">■</span><span>NO ACCOUNTS</span><span class="em">■</span>
+        <span>PUSH-UPS</span><span class="em">■</span><span>SQUATS</span><span class="em">■</span><span>RUN / STEPS</span><span class="em">■</span><span>ANTI-CHEAT REP ENGINE v2</span><span class="em">■</span><span>P2P CHAT</span><span class="em">■</span><span>6 PIXEL THEMES</span><span class="em">■</span><span>NO SERVERS</span><span class="em">■</span><span>NO ACCOUNTS</span><span class="em">■</span>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <div class="stats-grid reveal">
+        <div class="stat"><b>3</b><span>EXERCISES TRACKED</span><small>push-ups, squats, run and steps</small></div>
+        <div class="stat"><b>14/14</b><span>ENGINE TESTS PASS</span><small>synthetic athlete + cheat rejection</small></div>
+        <div class="stat"><b>6</b><span>KUX PIXEL THEMES</span><small>yellow, blood, mint, ice, paper, amber</small></div>
+        <div class="stat"><b>0</b><span>VIDEO BYTES UPLOADED</span><small>all pose AI runs on the device</small></div>
+      </div>
+    </div>
+
+    <section class="section wrap" id="features">
+      <div class="reveal">
+        <div class="sec-tag">01 // FEATURES</div>
+        <h2>BUILT FOR <em>REAL REPS</em></h2>
+        <p class="sec-sub">A complete calisthenics loop in one app: track, verify, train, compete and talk to friends — without a backend or an account.</p>
+      </div>
+      <div class="grid-features">
+        <article class="card reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
+          <h3>ON-DEVICE POSE AI</h3>
+          <p>MediaPipe Pose Landmarker tracks 33 body landmarks per frame with GPU and CPU fallback. <b>Camera frames never leave the phone.</b></p>
+        </article>
+        <article class="card reveal">
+          <div class="ico mint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></div>
+          <h3>ANTI-CHEAT REP ENGINE</h3>
+          <p>3D joint angles, One-Euro filtering, hysteresis state machine, ROM and tempo gates, soft body-line scoring. <b>Shallow or rushed reps are rejected</b> with a reason.</p>
+        </article>
+        <article class="card reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg></div>
+          <h3>PUSH-UPS · SQUATS · RUN</h3>
+          <p>Auto-counted push-ups and squats from pose. Step tracking uses accelerometer peak detection, GPS distance and <b>shake / vehicle filtering</b>.</p>
+        </article>
+        <article class="card reveal">
+          <div class="ico blood"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H4v2a4 4 0 0 0 4 4M16 5h4v2a4 4 0 0 1-4 4"/><path d="M12 13v4M8 20h8"/></svg></div>
+          <h3>ARENA, RANKS &amp; DUELS</h3>
+          <p>Free and sponsored challenges, real-log leaderboards, XP rules and <b>7 ranks from Bronze to Legend</b>. Send duels to connected friends over P2P.</p>
+        </article>
+        <article class="card reveal">
+          <div class="ico mint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></div>
+          <h3>DIRECT P2P CHAT</h3>
+          <p>WebRTC data channels via Trystero. Pair with a <b>6-digit code or QR</b>; works across Wi-Fi and mobile data; DTLS encrypted; chats and photos stay on the two phones.</p>
+        </article>
+        <article class="card reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg></div>
+          <h3>KUX PIXEL THEMES ×6</h3>
+          <p>Hand-tuned pixel themes with Press Start 2P + VT323, stepped-corner notches, CRT scanlines and hard offset shadows. <b>Zero rounded corners.</b></p>
+        </article>
+        <article class="card reveal">
+          <div class="ico mint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+          <h3>PRIVATE BY DEFAULT</h3>
+          <p>No sign-up, no analytics, no backend. Profile, sessions, challenges and chats live in <b>localStorage + IndexedDB</b> on your device only.</p>
+        </article>
+        <article class="card reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg></div>
+          <h3>NATIVE ANDROID SHELL</h3>
+          <p>Capacitor 9 wraps the single-file web build with a secure <b>https://localhost</b> origin, dark splash screen, adaptive pixel icon and a CI-built APK on every push.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section wrap" id="how">
+      <div class="reveal">
+        <div class="sec-tag">02 // HOW IT WORKS</div>
+        <h2>PROP. TRAIN. <em>COMPETE.</em></h2>
+        <p class="sec-sub">Three steps on the floor, then compete with friends anywhere. Nothing to install besides the APK, nothing to sign up for.</p>
+      </div>
+      <div class="steps">
+        <div class="step reveal">
+          <div class="num">01</div>
+          <h3>PROP YOUR PHONE</h3>
+          <p>Place the phone on the floor about <b>2 m away, side-on</b>, with your whole body in frame. The app shows a live skeleton so you know you are tracked.</p>
+        </div>
+        <div class="step reveal">
+          <div class="num">02</div>
+          <h3>TRAIN WITH FEEDBACK</h3>
+          <p>Tap <b>PUSH-UPS</b>, <b>SQUATS</b> or <b>RUN / STEPS</b>. Clean reps count with sound, voice and XP. Bad reps are rejected with a reason: depth, tempo, body line.</p>
+        </div>
+        <div class="step reveal">
+          <div class="num">03</div>
+          <h3>COMPETE &amp; CONNECT</h3>
+          <p>Join challenges in <b>Arena</b>, then connect a friend from Social with a <b>6-digit code or QR</b> to chat and duel directly, phone to phone.</p>
+        </div>
+      </div>
+
+      <div class="p2p reveal">
+        <div class="p2p-title">PEER-TO-PEER CONNECT — <span>NO SERVER IN THE MIDDLE</span></div>
+        <div class="flow">
+          <div class="node">
+            <span class="tag">PHONE A</span>
+            <strong>HOST</strong>
+            <small>Creates 6-digit code<br/>Shows QR: CALIFLEX-PAIR:482913</small>
+          </div>
+          <div class="arrow" aria-hidden="true">&lt;──&gt;</div>
+          <div class="node mid">
+            <span class="tag">SIGNALING</span>
+            <strong>PUBLIC NOSTR RELAYS</strong>
+            <small>Encrypted room discovery only.<br/>No chat data passes through.</small>
+          </div>
+          <div class="arrow" aria-hidden="true">&lt;──&gt;</div>
+          <div class="node">
+            <span class="tag">PHONE B</span>
+            <strong>JOINER</strong>
+            <small>Scans the QR or types the code<br/>Joins room cf-482913</small>
+          </div>
+        </div>
+        <div class="direct">
+          DIRECT WEBRTC DATA CHANNEL · DTLS END-TO-END ENCRYPTED
+          <span>chat · photos · typing · stats · duel invites — phone to phone, across Wi-Fi or mobile data</span>
+        </div>
+        <p class="p2p-note"><b>No PC, no port forwarding, no account.</b> The 6-digit code is the room key. Rooms are namespaced <b>cf-&lt;code&gt;</b> under app id <b>califlex-p2p-v1</b>. No TURN server is configured yet, so a small slice of strict NAT networks may fail to connect — TURN fallback is on the roadmap.</p>
+      </div>
+    </section>
+
+    <section class="section wrap" id="tech">
+      <div class="reveal">
+        <div class="sec-tag">03 // UNDER THE HOOD</div>
+        <h2>SMALL STACK, <em>SERIOUS ENGINE</em></h2>
+        <p class="sec-sub">A single inlined HTML bundle, a pure TypeScript rep engine backed by 14 synthetic-athlete tests, and a Capacitor shell for Android.</p>
+      </div>
+      <div class="stack">
+        <div class="tech reveal"><b>REACT 19</b><span>UI shell, swipe pager, overlay states</span></div>
+        <div class="tech reveal"><b>TYPESCRIPT 5.9</b><span>strict engine + protocol types</span></div>
+        <div class="tech reveal"><b>VITE 7</b><span>single-file build via vite-plugin-singlefile</span></div>
+        <div class="tech reveal"><b>TAILWIND CSS 4</b><span>KUX PIXEL tokens + clip-path utilities</span></div>
+        <div class="tech reveal"><b>MEDIAPIPE</b><span>Pose Landmarker Lite, WASM + GPU/CPU</span></div>
+        <div class="tech reveal"><b>TRYSTERO 0.27</b><span>Nostr signaling + WebRTC data channels</span></div>
+        <div class="tech reveal"><b>CAPACITOR 9</b><span>Android shell, https://localhost origin</span></div>
+        <div class="tech reveal"><b>GITHUB ACTIONS</b><span>tests → build → Gradle → release APK</span></div>
+        <div class="tech reveal"><b>ESBUILD + NODE</b><span>zero-framework rep engine tests</span></div>
+      </div>
+      <pre class="arch reveal" aria-label="Architecture flow diagram">  <b>CAMERA</b> ──► <i>MediaPipe Pose Landmarker</i> (WASM · GPU / CPU fallback)
+                    │  33 landmarks + visibility
+                    ▼
+          <b>Rep Engine v2</b> ──┬── clean rep ──► Counter + XP + sound + voice
+          One-Euro filter    └── bad rep ────► reject + feedback toast
+          3D joint angles           │
+          hysteresis FSM            ▼
+          ROM + tempo gates   <b>Local store</b> (localStorage + IndexedDB)
+          body-line score           │
+          visibility hold           ├──► <b>Arena</b> — challenges · leaderboards · duels
+                                    │
+                                    └──► <b>Trystero P2P</b> — Nostr signaling
+                                                │  WebRTC DataChannel
+                                                ▼
+                                         <i>Friend's phone</i> (DTLS encrypted)</pre>
+    </section>
+
+    <section class="section wrap" id="download">
+      <div class="reveal">
+        <div class="sec-tag">04 // DOWNLOAD</div>
+        <h2>GET THE <em>ANDROID APK</em></h2>
+        <p class="sec-sub">Built automatically by GitHub Actions from the latest main branch after every push and every passing engine test.</p>
+      </div>
+
+      <div class="dl-panel reveal">
+        <div class="dl-left">
+          <h3>CALIFLEX <em>v0.2.0</em></h3>
+          <p>Sideload the APK on an <b>Android 8.0+</b> phone. The MediaPipe WASM runtime and pose model are bundled, so <b>AI inference works offline</b> after install.</p>
+          <div class="dl-btns">
+            <a class="btn" href="https://github.com/kunnuEra/califlex/releases/latest/download/CaliFlex.apk">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+              DOWNLOAD LATEST APK
+            </a>
+            <a class="btn ghost" href="https://github.com/kunnuEra/califlex/releases" target="_blank" rel="noopener">ALL RELEASES</a>
+          </div>
+          <ol class="install">
+            <li>Download <b>CaliFlex.apk</b> on your Android phone.</li>
+            <li>Open the file from Downloads and allow <b>Install unknown apps</b> for your browser.</li>
+            <li>Install, open CaliFlex, and grant <b>Camera</b> when asked for rep counting.</li>
+            <li>Prop the phone side-on about 2 m away, tap PUSH-UPS and start.</li>
+          </ol>
+        </div>
+        <dl class="meta">
+          <div class="meta-row"><dt>PLATFORM</dt><dd>Android 8.0+ (API 26)</dd></div>
+          <div class="meta-row"><dt>VERSION</dt><dd>v0.2.0 · versionCode 2</dd></div>
+          <div class="meta-row"><dt>BUILD TYPE</dt><dd class="warn">Debug APK · sideload</dd></div>
+          <div class="meta-row"><dt>AI RUNTIME</dt><dd class="good">Bundled · offline</dd></div>
+          <div class="meta-row"><dt>ENGINE TESTS</dt><dd class="good">14 / 14 passing</dd></div>
+          <div class="meta-row"><dt>APP ID</dt><dd>com.califlex.app</dd></div>
+          <div class="meta-row"><dt>RELEASE URL</dt><dd style="font-size:16px">releases/latest/download/<br/>CaliFlex.apk</dd></div>
+          <div class="meta-row"><dt>WEB PREVIEW</dt><dd style="font-size:17px">npm install &amp;&amp; npm run dev<br/>(camera needs localhost)</dd></div>
+        </dl>
+      </div>
+
+      <div class="reveal">
+        <p class="sec-sub" style="margin-top:36px;font-family:var(--px);font-size:8px;letter-spacing:.08em;color:var(--paper)">ROADMAP</p>
+        <div class="road">
+          <div class="road-item"><b>DONE</b><span>Rep engine v2 + 14 tests, Trystero P2P connect, QR pairing, KUX themes</span></div>
+          <div class="road-item"><b>DONE</b><span>Capacitor Android shell, CI-built APK releases, GitHub Pages site</span></div>
+          <div class="road-item"><b class="next">NEXT</b><span>Release-signed APK via CI keystore secrets, TURN fallback for strict NATs</span></div>
+          <div class="road-item"><b class="soon">COMING SOON</b><span>Global room chat and global weekly leaderboard (shown in-app as placeholders)</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="about">
+      <div class="reveal">
+        <div class="sec-tag">05 // DEVELOPER</div>
+        <h2>BUILT BY <em>KUNAL</em></h2>
+      </div>
+      <div class="dev">
+        <div class="dev-card reveal">
+          <div class="avatar" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none"><path d="M23.8 7.1A12 12 0 1 0 23.8 24.9" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M27 11.2v9.6M27 16h-7.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle cx="7" cy="7" r="1.6" fill="currentColor"/></svg>
+          </div>
+          <div>
+            <h3>KUNAL</h3>
+            <a class="dev-handle" href="https://github.com/kunnuEra" target="_blank" rel="noopener">@kunnuEra</a>
+            <p>CaliFlex is designed, built and maintained by Kunal as an open-source project. Rep engine, P2P protocol, pixel UI and Android packaging — all in one repo. Bug reports, feature ideas and pull requests are welcome.</p>
+            <div class="dev-links">
+              <a class="btn ghost sm" href="https://github.com/kunnuEra" target="_blank" rel="noopener">GITHUB PROFILE</a>
+              <a class="btn ghost sm" href="https://github.com/kunnuEra/califlex/issues" target="_blank" rel="noopener">REPORT AN ISSUE</a>
+            </div>
+          </div>
+        </div>
+        <div class="license reveal">
+          <div class="big">MIT</div>
+          <p><b>Open source, free to use.</b> Fork it, learn from it, ship your own version. Dependencies are limited to permissive licenses (MIT / Apache-2.0 / BSD).</p>
+          <p>Product blueprint and earning-model guardrails live in <a href="https://github.com/kunnuEra/califlex/blob/main/docs/BLUEPRINT.md" target="_blank" rel="noopener">docs/BLUEPRINT.md</a>; system design lives in <a href="https://github.com/kunnuEra/califlex/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener">docs/ARCHITECTURE.md</a>.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="foot-grid">
+        <div>
+          <a class="brand" href="#top" aria-label="Back to top">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none"><path d="M23.8 7.1A12 12 0 1 0 23.8 24.9" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M27 11.2v9.6M27 16h-7.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle cx="7" cy="7" r="1.6" fill="currentColor"/></svg>
+            </span>
+            <span>
+              <span class="brand-name">CALI<span>FLEX</span></span>
+              <span class="brand-sub">AI REP ARENA</span>
+            </span>
+          </a>
+          <p class="foot-note">CaliFlex is not a medical device; form feedback and rep counts are estimates. The downloadable APK is a debug build for sideloading, not a store release. Android is a trademark of Google LLC.</p>
+        </div>
+        <nav class="foot-links" aria-label="Footer">
+          <a href="https://github.com/kunnuEra/califlex" target="_blank" rel="noopener">GITHUB</a>
+          <a href="https://github.com/kunnuEra/califlex/releases" target="_blank" rel="noopener">RELEASES</a>
+          <a href="https://github.com/kunnuEra/califlex/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener">ARCHITECTURE</a>
+          <a href="https://github.com/kunnuEra/califlex/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>
+        </nav>
+      </div>
+      <p class="foot-copy" style="margin-top:26px">© <span id="year">2026</span> <b>KUNAL</b> · MIT LICENSE · <b>CALIFLEX</b> — AI REP ARENA</p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('menuBtn');
+      var nav = document.getElementById('nav');
+      btn.addEventListener('click', function () {
+        var open = nav.classList.toggle('open');
+        btn.setAttribute('aria-expanded', String(open));
+      });
+      nav.querySelectorAll('a').forEach(function (a) {
+        a.addEventListener('click', function () {
+          nav.classList.remove('open');
+          btn.setAttribute('aria-expanded', 'false');
+        });
+      });
+      var year = document.getElementById('year');
+      if (year) year.textContent = String(new Date().getFullYear());
+      var reveals = document.querySelectorAll('.reveal');
+      if ('IntersectionObserver' in window) {
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (e) {
+            if (e.isIntersecting) {
+              e.target.classList.add('in');
+              io.unobserve(e.target);
+            }
+          });
+        }, { threshold: 0.08 });
+        reveals.forEach(function (el) { io.observe(el); });
+      } else {
+        reveals.forEach(function (el) { el.classList.add('in'); });
+      }
+    })();
+  </script>
+</body>
+</html>

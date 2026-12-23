@@ -1,0 +1,68 @@
+{
+  "name": "califlex",
+  "private": true,
+  "version": "0.2.0",
+  "description": "CaliFlex - AI Rep Arena. Open-source, AI-verified push-up, squat and step counter with anti-cheat rep engine, challenges, ranks and direct P2P chat. On-device pose AI, no accounts, no servers.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Kunal (kunnuEra)",
+  "homepage": "https://kunnuera.github.io/califlex/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kunnuEra/califlex.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kunnuEra/califlex/issues"
+  },
+  "keywords": [
+    "califlex",
+    "fitness",
+    "calisthenics",
+    "rep-counter",
+    "pose-estimation",
+    "mediapipe",
+    "anti-cheat",
+    "p2p",
+    "webrtc",
+    "trystero",
+    "react",
+    "typescript",
+    "capacitor",
+    "android"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:engine": "esbuild tests/repEngine.test.ts --bundle --platform=node --outfile=node_modules/.cache/califlex-test.cjs --log-level=error && node node_modules/.cache/califlex-test.cjs && esbuild tests/repEngine2.test.ts --bundle --platform=node --outfile=node_modules/.cache/califlex-test2.cjs --log-level=error && node node_modules/.cache/califlex-test2.cjs",
+    "android:sync": "npm run build && cap sync android",
+    "android:apk": "npm run android:sync && cd android && gradlew.bat assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@mediapipe/tasks-vision": "^1.4.0",
+    "clsx": "2.1.1",
+    "lucide-react": "^1.93.0",
+    "qrcode": "^1.5.4",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "tailwind-merge": "3.4.0",
+    "trystero": "^0.27.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "@tailwindcss/vite": "4.1.17",
+    "@types/node": "22.19.17",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "5.1.1",
+    "tailwindcss": "4.1.17",
+    "typescript": "5.9.3",
+    "vite": "7.3.7",
+    "vite-plugin-singlefile": "2.3.0"
+  }
+}
