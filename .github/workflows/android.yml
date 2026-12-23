@@ -50,23 +50,35 @@ jobs:
           export PATH="$(dirname "$SDKM"):$SDK/platform-tools:$PATH"
           yes | "$SDKM" --licenses > /dev/null || true
           LIST="$("$SDKM" --list 2>/dev/null || true)"
-          AVAIL="$(echo "$LIST" | grep -oE 'platforms;android-[0-9]+' | sed 's/platforms;android-//' | sort -uV)"
-          echo "AVAILABLE PLATFORMS: $(echo $AVAIL)"
-          API=37
-          if ! echo "$AVAIL" | grep -qx "$API"; then API="$(echo "$AVAIL" | tail -n 1)"; fi
-          echo "CHOSEN API: $API"
-          "$SDKM" "platforms;android-$API" "platform-tools"
-          BTS="$(echo "$LIST" | grep -oE 'build-tools;[0-9]+\.[0-9]+\.[0-9]+' | sed 's/build-tools;//' | sort -uV)"
-          echo "AVAILABLE BUILD-TOOLS: $(echo $BTS | tr '\n' ' ')"
-          BT=37.0.0
-          if ! echo "$BTS" | grep -qx "$BT"; then BT="$(echo "$BTS" | tail -n 1)"; fi
+          echo "--- platform candidates ---"
+          echo "$LIST" | grep -E 'platforms;android-3[4-9]' | head -n 20 || true
+          echo "--- build-tools candidates ---"
+          echo "$LIST" | grep -E 'build-tools;3[4-9]' | head -n 20 || true
+          PLAT_IDS="$(echo "$LIST" | grep -oE 'platforms;android-[0-9][0-9A-Za-z._-]*' | sort -uV)"
+          PLAT=""
+          for want in "platforms;android-37" "platforms;android-37.0"; do
+            if echo "$PLAT_IDS" | grep -qx "$want"; then PLAT="$want"; break; fi
+          done
+          if [ -z "$PLAT" ]; then PLAT="$(echo "$PLAT_IDS" | grep -E 'platforms;android-3[0-9]' | sort -V | tail -n 1 || true)"; fi
+          if [ -z "$PLAT" ]; then PLAT="$(echo "$PLAT_IDS" | tail -n 1 || true)"; fi
+          if [ -z "$PLAT" ]; then echo "No Android platform available"; exit 1; fi
+          echo "CHOSEN PLATFORM: $PLAT"
+          "$SDKM" "$PLAT" "platform-tools" || "$SDKM" --channel=3 "$PLAT" "platform-tools"
+          API="$(echo "$PLAT" | sed -E 's#.*android-##; s#\..*##' | tr -cd '0-9')"
+          echo "CHOSEN API LEVEL: $API"
+          BT_IDS="$(echo "$LIST" | grep -oE 'build-tools;[0-9]+\.[0-9]+\.[0-9]+' | sort -uV)"
+          BT=build-tools;37.0.0
+          if ! echo "$BT_IDS" | grep -qx "$BT"; then BT="$(echo "$BT_IDS" | tail -n 1 || true)"; fi
+          if [ -z "$BT" ]; then echo "No build-tools available"; exit 1; fi
           echo "CHOSEN BUILD-TOOLS: $BT"
-          "$SDKM" "build-tools;$BT"
-          if [ "$API" != "37" ]; then
-            echo "Aligning android/variables.gradle to API $API"
-            sed -i -E "s/compileSdkVersion = 37/compileSdkVersion = $API/; s/targetSdkVersion = 37/targetSdkVersion = $API/" android/variables.gradle
-            grep -E "SdkVersion" android/variables.gradle
+          "$SDKM" "$BT" || "$SDKM" --channel=3 "$BT"
+          echo "Aligning android project to API $API and ${BT#build-tools;}"
+          sed -i -E "s/compileSdkVersion = [0-9]+/compileSdkVersion = $API/; s/targetSdkVersion = [0-9]+/targetSdkVersion = $API/" android/variables.gradle
+          if ! grep -q "buildToolsVersion" android/app/build.gradle; then
+            sed -i -E "s/^([[:space:]]*)compileSdk = rootProject.ext.compileSdkVersion/\1compileSdk = rootProject.ext.compileSdkVersion\n\1buildToolsVersion = \"${BT#build-tools;}\"/" android/app/build.gradle
           fi
+          grep -E "SdkVersion" android/variables.gradle || true
+          grep -nE "compileSdk|buildToolsVersion" android/app/build.gradle || true
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           ls "$SDK/platforms" "$SDK/build-tools"
