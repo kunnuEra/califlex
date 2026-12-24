@@ -60,7 +60,7 @@ export default function Profile() {
   const askNotify = async (v: boolean) => {
     if (v) {
       const p = await requestNotifyPermission();
-      if (p !== "granted") return notify("Notification permission denied", "Allow it in browser settings", { kind: "warn" });
+      if (p !== "granted") return notify("Notifications are turned off", "Enable them in your browser settings to receive alerts.", { kind: "warn" });
     }
     set((p) => ({ ...p, settings: { ...p.settings, notifySystem: v } }));
   };
@@ -126,7 +126,7 @@ export default function Profile() {
             <span>
               {tier.name.toUpperCase()} · {tier.next ? `${(tier.next.min - xp).toLocaleString()} XP TO ${tier.next.name.toUpperCase()}` : "MAX LEVEL"}
             </span>
-            <span className="text-accent">XP KYA HAI? →</span>
+            <span className="text-accent">WHAT IS XP? →</span>
           </div>
         </button>
       </div>
@@ -141,7 +141,7 @@ export default function Profile() {
           prefix="@"
           onChange={(v) => set((p) => ({ ...p, profile: { ...p.profile, handle: v.toLowerCase().replace(/[^a-z0-9._]/g, "") } }))}
           maxLength={20}
-          error={s.profile.handle && !validHandle(s.profile.handle) ? "3–20 char, a–z 0–9 . _" : undefined}
+          error={s.profile.handle && !validHandle(s.profile.handle) ? "Use 3–20 characters: lowercase letters, numbers, periods, or underscores." : undefined}
         />
         <Field label="Bio" value={s.profile.bio} onChange={(v) => set((p) => ({ ...p, profile: { ...p.profile, bio: v } }))} maxLength={120} />
         <Field
@@ -175,7 +175,7 @@ export default function Profile() {
 
       {/* ---------------- KUX PIXEL themes ---------------- */}
       <Label right={<Palette className="w-4 h-4 text-dust" />}>KUX PIXEL</Label>
-      <p className="font-body text-base text-dust mb-3 leading-snug">Pixel-art style of WebKux Player. Switch the theme and the whole app changes — buttons, borders, icons, glow.</p>
+      <p className="font-body text-base text-dust mb-3 leading-snug">Choose a pixel-art theme inspired by WebKux Player. Your selection updates the app's buttons, borders, icons, and accent glow.</p>
       <div className="grid grid-cols-2 gap-2">
         {THEMES.map((th) => {
           const on = s.theme === th.id;
@@ -229,11 +229,11 @@ export default function Profile() {
       {/* ---------------- settings ---------------- */}
       <Label>SETTINGS</Label>
       <div className="space-y-2">
-        <Toggle label="SOUND" desc="Rep, reject, countdown, chat — all sounds" value={s.settings.sound} icon={<Volume2 className="w-3.5 h-3.5 text-accent" />} onChange={(v) => set((p) => ({ ...p, settings: { ...p.settings, sound: v } }))} />
+        <Toggle label="SOUND" desc="Sounds for reps, rejections, countdowns, and chat" value={s.settings.sound} icon={<Volume2 className="w-3.5 h-3.5 text-accent" />} onChange={(v) => set((p) => ({ ...p, settings: { ...p.settings, sound: v } }))} />
         <Toggle label="VOICE GUIDE" desc="Speaks pose instructions aloud" value={s.settings.voice} icon={<Zap className="w-3.5 h-3.5 text-accent" />} onChange={(v) => { setVoiceEnabled(v); set((p) => ({ ...p, settings: { ...p.settings, voice: v } })) }} />
-        <Toggle label="HAPTICS" desc="Vibrate on reps/steps" value={s.settings.haptics} onChange={(v) => set((p) => ({ ...p, settings: { ...p.settings, haptics: v } }))} />
-        <Toggle label="SYSTEM NOTIFICATIONS" desc="Phone notification when a rep completes" value={s.settings.notifySystem} icon={<Bell className="w-3.5 h-3.5 text-accent" />} onChange={askNotify} />
-        <Toggle label="REDUCE MOTION" desc="All animations off" value={s.settings.reduceMotion} onChange={(v) => set((p) => ({ ...p, settings: { ...p.settings, reduceMotion: v } }))} />
+        <Toggle label="HAPTICS" desc="Vibrate when reps or steps are counted" value={s.settings.haptics} onChange={(v) => set((p) => ({ ...p, settings: { ...p.settings, haptics: v } }))} />
+        <Toggle label="SYSTEM NOTIFICATIONS" desc="Get a notification when a set is complete" value={s.settings.notifySystem} icon={<Bell className="w-3.5 h-3.5 text-accent" />} onChange={askNotify} />
+        <Toggle label="REDUCE MOTION" desc="Reduce or disable animation effects" value={s.settings.reduceMotion} onChange={(v) => set((p) => ({ ...p, settings: { ...p.settings, reduceMotion: v } }))} />
 
         <div className="border-2 border-line bg-panel px-4 py-3.5">
           <div className="font-mono text-[9px] text-paper tracking-wider mb-2">VOLUME</div>
@@ -258,7 +258,7 @@ export default function Profile() {
       <div className="pixel-corners bg-panel border-2 border-line px-4 py-3.5 flex items-center gap-3">
         <div className="flex-1 min-w-0">
           <p className="font-mono text-[9px] text-paper">RESET EVERYTHING</p>
-          <p className="font-body text-base text-dust leading-tight mt-1">Profile, sessions, chats — all deleted. Back to onboarding from the start.</p>
+          <p className="font-body text-base text-dust leading-tight mt-1">Your profile, workouts, and chats will be deleted. This cannot be undone.</p>
         </div>
         <Btn variant="danger" onClick={() => setConfirmReset(true)}>
           <Trash2 className="w-3 h-3" /> WIPE
@@ -267,22 +267,22 @@ export default function Profile() {
 
       <div className="mt-6 text-center">
         <div className="font-mono text-[8px] tracking-[0.3em] text-dust">
-          CALIFLEX v0.2 · MADE BY <span className="text-accent">KUX.7X</span>
+          CALIFLEX v0.3.2 · MADE BY <span className="text-accent">KUX.7X</span>
         </div>
-        <div className="font-mono text-[6.5px] tracking-[0.2em] text-dust mt-2">ALL DATA STORED ON THIS DEVICE</div>
+        <div className="font-mono text-[6.5px] tracking-[0.2em] text-dust mt-2">YOUR DATA STAYS ON THIS DEVICE</div>
       </div>
 
-      <Sheet open={xpHelp} onClose={() => setXpHelp(false)} title="XP KYA HAI?">
+      <Sheet open={xpHelp} onClose={() => setXpHelp(false)} title="WHAT IS XP?">
         <p className="font-body text-lg text-dust leading-snug mb-3">
           XP is your total workout score. It sets your rank: Bronze → Gold → Platinum → Diamond. The higher the level, the brighter the badge glows.
         </p>
         <div className="font-body text-base text-dust leading-snug">
-          1 push-up = 2 XP · 1 squat = 1.5 XP · 50 steps = 1 XP · challenge join = 50 XP · duel win = 100 XP · rejected rep = 0 XP
+          1 push-up = 2 XP · 1 squat = 1.5 XP · 50 steps = 1 XP · joining a challenge = 50 XP · winning a duel = 100 XP · rejected reps = 0 XP
         </div>
       </Sheet>
 
       <Sheet open={confirmReset} onClose={() => setConfirmReset(false)} title="RESET EVERYTHING?">
-        <p className="font-body text-lg text-dust mb-4 leading-snug">Everything will be deleted — profile, sessions, chats, photos. This cannot be undone.</p>
+        <p className="font-body text-lg text-dust mb-4 leading-snug">Your profile, workouts, chats, and photos will be deleted. This cannot be undone.</p>
         <div className="grid grid-cols-2 gap-2">
           <Btn variant="ghost" full onClick={() => setConfirmReset(false)}>
             CANCEL
@@ -294,7 +294,7 @@ export default function Profile() {
       </Sheet>
 
       {notifyPermission() === "denied" && (
-        <div className="mt-3 font-body text-base text-blood text-center">System notifications are blocked in the browser — enable them in settings.</div>
+        <div className="mt-3 font-body text-base text-blood text-center">System notifications are blocked. Enable them in your browser settings to receive alerts.</div>
       )}
     </>
   );

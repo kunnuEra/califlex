@@ -362,7 +362,7 @@ export default function Counter({ kind }: { kind: Kind }) {
     } catch (e) {
       setLoading("");
       stop();
-      const msg = e instanceof Error ? (e.name === "NotAllowedError" ? "CAMERA PERMISSION DENIED — allow camera access and try again" : e.message) : "CAMERA UNAVAILABLE";
+      const msg = e instanceof Error ? (e.name === "NotAllowedError" ? "Camera access was denied. Allow camera permission and try again." : e.message) : "Camera is unavailable.";
       setErr(msg);
     }
   };
@@ -495,7 +495,7 @@ export default function Counter({ kind }: { kind: Kind }) {
             <div className="rise">
               <div className="font-mono text-[10px] tracking-[0.2em] text-accent mb-3">STEP 1 · CAMERA ON</div>
               <p className="font-body text-xl text-paper leading-tight mb-5 max-w-xs">
-                Get in frame at <b className="text-accent">any angle</b> now — full body visible. I'll call out when to set the pose.
+                Step into the frame at <b className="text-accent">any angle</b> with your full body visible. I'll let you know when your pose is ready.
               </p>
               <Btn onClick={beginPoseCheck}>
                 <Play className="w-3.5 h-3.5" /> START POSE CHECK
@@ -510,7 +510,7 @@ export default function Counter({ kind }: { kind: Kind }) {
             <div className="bg-black/75 border-2 border-accent px-3 py-2.5 rise">
               <div className="font-mono text-[8px] tracking-[0.2em] text-accent mb-1">STEP 2 · POSE CHECK</div>
               <div className="font-body text-lg text-paper leading-tight">
-                {kind === "pushup" ? "Plank position me aa — body ek seedhi line me" : "Seedha khada ho — full body frame me"}
+                {kind === "pushup" ? "Get into a plank position and keep your body in a straight line." : "Stand upright with your full body in the frame."}
               </div>
             </div>
           </div>
@@ -521,8 +521,8 @@ export default function Counter({ kind }: { kind: Kind }) {
           <div className="absolute inset-0 grid place-items-center pointer-events-none">
             <div className="bg-accent text-onaccent px-6 py-5 text-center count-in pixel-corners">
               <Check className="w-12 h-12 mx-auto mb-2" strokeWidth={3} />
-              <div className="font-mono text-[15px] tracking-wide">POSE DONE</div>
-              <div className="font-body text-lg mt-1 opacity-80">Ab 3… 2… 1…</div>
+              <div className="font-mono text-[15px] tracking-wide">POSE READY</div>
+              <div className="font-body text-lg mt-1 opacity-80">Starting in 3… 2… 1…</div>
             </div>
           </div>
         )}
@@ -589,9 +589,9 @@ export default function Counter({ kind }: { kind: Kind }) {
         <ul className="font-body text-base text-dust leading-snug space-y-0.5">
           <li>{kind === "pushup" ? "• elbow ≤ 102° at the bottom, lockout ≥ 132° at the top" : "• knee ≤ 112° at the bottom, standing lockout ≥ 148° at the top"}</li>
           <li>• full range of motion (shallow / half reps reject)</li>
-          <li>• body line check soft hai — 1-2 noisy frames rep ko nahi maarte</li>
-          <li>• rep time 0.18–8s (bouncing / zyada pause reject)</li>
-          <li>• 3D world landmarks + OneEuro filter — side, front, back ya diagonal, kisi bhi angle se chalta hai</li>
+          <li>• body-line checks allow 1–2 noisy frames without rejecting a rep</li>
+          <li>• reps must take 0.18–8 seconds; bouncing or long pauses do not count</li>
+          <li>• 3D landmarks and One-Euro filtering support side, front, back, and diagonal views</li>
         </ul>
       </div>
     </div>

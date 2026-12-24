@@ -25,9 +25,8 @@ function pickVoice(): SpeechSynthesisVoice | null {
     const v = vs.find((x) => x.voiceURI === voiceURI);
     if (v) return v;
   }
-  // priority: hi-IN > en-IN > koi bhi en > first
+  // Prefer an English voice for the app's English instructions.
   return (
-    vs.find((v) => v.lang === "hi-IN") ??
     vs.find((v) => v.lang === "en-IN") ??
     vs.find((v) => v.lang?.toLowerCase().startsWith("en")) ??
     vs[0]

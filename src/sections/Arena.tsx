@@ -84,7 +84,7 @@ export default function Arena() {
     setDuel((d) => (d ? { ...d, status: "done", won } : d));
     net.send({ t: "duel", id: duel.id, action: "end" });
     if (won) sfxMilestone();
-    notify(won ? "DUEL JEET GAYA! 🏆" : "Duel hard gaya", `${myScore} — ${duel.them}`, { kind: "duel", system: true, ms: 4000 });
+    notify(won ? "Victory! 🏆" : "Duel complete", `${myScore} — ${duel.them}`, { kind: "duel", system: true, ms: 4000 });
     set((p) => ({
       ...p,
       challenges: [
@@ -345,13 +345,13 @@ function CreateSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
       mine: true,
     };
     set((p) => ({ ...p, challenges: [c, ...p.challenges] }));
-    notify("Challenge ban gaya", c.title, { kind: "info" });
+    notify("Challenge created", c.title, { kind: "info" });
     onClose();
     setTitle("");
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="NAYA CHALLENGE">
+    <Sheet open={open} onClose={onClose} title="CREATE A CHALLENGE">
       <div className="space-y-3">
         <Field label="Title" value={title} onChange={setTitle} placeholder="Monday Push-up Blitz" maxLength={40} />
         <div>

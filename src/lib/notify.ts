@@ -122,7 +122,9 @@ export function notify(title: string, body?: string, o: NotifyOpts = {}) {
 
 /** Rep-complete wala standard notification. */
 export function notifySetDone(kind: string, reps: number, rejected: number, extra?: string) {
-  notify(`${kind} complete — ${reps} reps`, rejected ? `${rejected} rejected${extra ? " · " + extra : ""}` : extra, {
+  const repCount = `${reps} ${reps === 1 ? "rep" : "reps"}`;
+  const rejectedCount = `${rejected} ${rejected === 1 ? "rep" : "reps"} rejected`;
+  notify(`${kind} complete — ${repCount}`, rejected ? `${rejectedCount}${extra ? " · " + extra : ""}` : extra, {
     kind: "set",
     system: true,
     ms: 3200,

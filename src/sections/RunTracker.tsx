@@ -307,7 +307,7 @@ export default function RunTracker() {
         },
         () => {
           setGpsOn(false);
-          if (!native) setMsg("GPS NOT FOUND — allow location permission; steps will still be counted");
+          if (!native) setMsg("Location unavailable. Allow location access to track distance; steps will still be counted.");
         },
         { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 },
       );
@@ -328,12 +328,12 @@ export default function RunTracker() {
         return;
       }
       const nav = navigator as Navigator & { wakeLock?: { request(t: "screen"): Promise<WakeLockSentinel> } };
-      if (!nav.wakeLock) return setMsg("WAKE LOCK NOT SUPPORTED IN THIS BROWSER");
+      if (!nav.wakeLock) return setMsg("Keep-screen-awake is not supported in this browser.");
       st.current.wake = await nav.wakeLock.request("screen");
       setWakeOn(true);
       st.current.wake.addEventListener?.("release", () => setWakeOn(false));
     } catch {
-      setMsg("WAKE LOCK FAIL — battery saver on ho sakta hai");
+      setMsg("Could not keep the screen awake. Battery Saver may be enabled.");
     }
   };
 
@@ -397,7 +397,7 @@ export default function RunTracker() {
         const m = e instanceof Error ? e.message : String(e);
         setMsg(
           m.toLowerCase().includes("permission")
-            ? "PERMISSION DENIED — allow notifications, physical activity and precise location"
+            ? "Some permissions were denied. Location or notifications may be limited, but step counting can still work."
             : `BACKGROUND TRACKING START FAILED: ${m}`,
         );
       }
@@ -407,12 +407,12 @@ export default function RunTracker() {
     if (typeof DM?.requestPermission === "function") {
       try {
         const r = await DM.requestPermission();
-        if (r !== "granted") return setMsg("MOTION PERMISSION DENIED");
+        if (r !== "granted") return setMsg("Motion permission was denied. Allow access to count steps.");
       } catch {
-        return setMsg("Tap to enable motion access on iOS");
+        return setMsg("Allow motion access in your device settings, then try again.");
       }
     }
-    if (!("ondevicemotion" in window)) setMsg("NO MOTION SENSOR ON THIS DEVICE — can't test on desktop");
+    if (!("ondevicemotion" in window)) setMsg("No motion sensor was detected. Step counting is unavailable on this device.");
     if (sec === 0) {
       st.current.t0 = Date.now();
       st.current.path = [];
@@ -444,7 +444,7 @@ export default function RunTracker() {
   const save = () => {
     if (steps === 0) return;
     addSession({ type: "run", reps: steps, rejected: suspicious, durationSec: sec, distanceKm: +km.toFixed(2), src: "ai" });
-    notify("Run saved", `${steps} steps A� ${km.toFixed(2)} km A� �%^${Math.round(kcal)} kcal`, { kind: "step" });
+    notify("Run saved", `${steps} steps · ${km.toFixed(2)} km · ${Math.round(kcal)} kcal`, { kind: "step" });
     if (native) {
       nativeWasRunning.current = false;
       nativeStartAt.current = 0;
@@ -467,7 +467,7 @@ export default function RunTracker() {
     st.current.lastPos = null;
     st.current.lastPosAt = 0;
     st.current.t0 = 0;
-    setMsg("RUN SAVE HO GAYA");
+    setMsg("Run saved successfully.");
   };
 
   return (
@@ -515,13 +515,13 @@ export default function RunTracker() {
 
           {suspicious > 0 && (
             <div className="mt-3 font-body text-base text-blood flex items-center gap-1.5">
-              <TriangleAlert className="w-4 h-4 shrink-0" /> {suspicious} suspicious events filter kiye (shake / vehicle speed)
+              <TriangleAlert className="w-4 h-4 shrink-0" /> {suspicious} suspicious movement events filtered (shaking or vehicle speed).
             </div>
           )}
           {bgLost && <div className="mt-3 font-body text-base text-blood">WARNING: the sensor was throttled in the background — the count may be incomplete.</div>}
           {native && running && !preciseLoc && (
             <div className="mt-3 font-body text-base text-blood">
-              Approximate location permission mila hai — real km ke liye Settings me CaliFlex ki location ko "Precise" karo.
+              Location is approximate. To improve distance accuracy, open Android Settings → Apps → CaliFlex → Permissions → Location and enable Precise location.
             </div>
           )}
         </div>
@@ -585,13 +585,13 @@ export default function RunTracker() {
           <Smartphone className="w-4 h-4 text-accent shrink-0 mt-0.5" />
           {native ? (
             <span>
-              <b className="text-paper">Background tracking ON:</b> Android foreground service hardware step counter (ya accelerometer fallback) se steps count karta hai aur GPS se real distance nikalta hai; notification me live steps + km + time dikhata hai.
-              Screen off / app background par bhi steps aur distance dono chalu rehte hain. Notification + Physical activity + precise Location permission allow karna zaroori hai. Calories is an estimate assuming 70 kg body weight.
+              <b className="text-paper">Background tracking:</b> On Android, a foreground service tracks steps and GPS distance while the app is in the background. It uses the hardware step counter when available, with the accelerometer as a fallback.
+              Allow location and notification access for distance tracking and live updates. Steps can still be counted without them. Calorie estimates use an assumed body weight of 70 kg.
             </span>
           ) : (
             <span>
-              <b className="text-paper">Screen off / app background:</b> browsers throttle JavaScript in the background, so counting slows down there - that's a browser limitation, not a bug.
-              Keeping "SCREEN ON" active prevents the phone from sleeping so the count stays accurate. Full background tracking is available in the Android app. Calories is an estimate assuming 70 kg body weight (weight setting abhi profile me nahi hai) - GPS distance ho to distance-based, warna steps-based.
+              <b className="text-paper">Background tracking:</b> Browsers may slow step counting when the app is in the background. This is a browser limitation.
+              Keep the screen awake to reduce interruptions. The Android app supports full background tracking. Calorie estimates use an assumed body weight of 70 kg and are based on distance when GPS is available, or on steps otherwise.
             </span>
           )}
         </div>

@@ -172,7 +172,7 @@ function Chats() {
               CREW CHAT · {net.online ? `${peers.length + 1} ONLINE` : "OFFLINE"}
             </div>
             <div className="font-body text-base text-dust leading-snug">
-              Same QR/code room mein sab friends ek group chat mein baat kar sakte hain.
+              Share one QR code with your crew to bring everyone into the same group chat.
             </div>
           </div>
           <span className="font-mono text-[7px] text-accent border-2 border-accent px-2 py-1 shrink-0">OPEN</span>
@@ -180,7 +180,7 @@ function Chats() {
       ) : (
         <div className="card pixel-corners-sm p-3 mb-3 flex items-center gap-2.5">
           <Hash className="w-4 h-4 text-dust shrink-0" />
-          <div className="font-body text-base text-dust">Group chat ke liye HOST QR banao ya existing room JOIN karo.</div>
+          <div className="font-body text-base text-dust">Host a room or join a friend's room to start a group chat.</div>
         </div>
       )}
       <Connect status={status} statusDetail={statusDetail} peers={peers} />
@@ -220,7 +220,7 @@ function Chats() {
         })}
         {rooms.length === 0 && (
           <div className="p-3.5 font-body text-base text-dust">
-            No friends yet. Tap HOST or JOIN above to connect — friend aur chat save rahenge, wo offline ho to bhi yahin dikhega.
+            No friends yet. Host a room or join a friend's room to start chatting. Saved conversations stay here when friends are offline.
           </div>
         )}
       </div>
@@ -228,7 +228,7 @@ function Chats() {
       <div className="mt-3 pixel-corners bg-panel border-2 border-line p-3 flex items-start gap-2.5">
         <WifiOff className="w-4 h-4 text-accent shrink-0 mt-0.5" />
         <span className="font-body text-base text-dust leading-snug">
-          <b className="text-paper">How it works:</b> messages go straight to your friend's phone (WebRTC, end-to-end encrypted) and are never stored on any server. Works on different Wi-Fi or mobile data — both phones just need internet. Friends, chats and photos is device par save rehte hain — friend offline ho to bhi history dikhti hai, aur wo online aate hi message bhej sakte ho.
+          <b className="text-paper">Your chats, your devices:</b> Messages travel directly between devices over WebRTC and are protected by end-to-end encryption. They are not stored on a server. Your chat history and photos stay on this device, so you can read past conversations while a friend is offline. New messages arrive when both of you are online.
         </span>
       </div>
     </>
@@ -248,7 +248,7 @@ function p2pErrorText(detail: string) {
   const map: Record<string, string> = {
     "relay-failed": "Signaling relays not reachable. Check internet and retry.",
     "identity-failed": "Secure identity failed. Retry.",
-    "peer-connect-failed": "Friend mil gaya, lekin direct route nahi bana. Same Wi-Fi/hotspot try karo; alag networks par dono phones mein TURN relay configure karke retry karo.",
+    "peer-connect-failed": "Your friend was found, but a direct connection could not be established. Try the same Wi-Fi or a hotspot. If you're on different networks, configure a TURN relay on both phones and try again.",
     "decrypt-failed": "Room code mismatch. Enter the same code on both phones.",
     "handshake-failed": "Secure handshake failed. Enter the same code on both phones and retry.",
     "room-full": "Room is full. Create a new code.",
@@ -314,7 +314,7 @@ function Connect({
       }
     ).BarcodeDetector;
     if (!BD) {
-      setErr("In-app QR scan is not supported in this browser — type the 6-digit code.");
+      setErr("QR scanning is not supported in this browser. Enter the 6-digit code instead.");
       return;
     }
     try {
@@ -345,7 +345,7 @@ function Connect({
         }, 350);
       });
     } catch {
-      setErr("Camera blocked — allow permission, then tap SCAN QR.");
+      setErr("Camera access is blocked. Allow camera permission, then try scanning again.");
     }
   };
 
@@ -407,7 +407,7 @@ function Connect({
       saveTurnConfig(turnConfig);
       setTurnConfig(loadTurnConfig());
       setErr("");
-      notify("TURN settings saved", "Reconnect both phones to apply them.", { kind: "info" });
+      notify(      "TURN settings saved", "Reconnect both phones to apply them.", { kind: "info" });
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Invalid TURN settings");
     }
@@ -474,7 +474,7 @@ function Connect({
 
       {mode === "host" && pairCode && (
         <div className="mt-1 text-center">
-          <div className="font-mono text-[8px] tracking-wider text-accent mb-2">STEP 1 — SHOW THIS QR TO YOUR FRIEND</div>
+          <div className="font-mono text-[8px] tracking-wider text-accent mb-2">SHARE THIS QR WITH YOUR CREW</div>
           {qr && <img src={qr} alt="pair QR code" className="w-56 h-56 mx-auto mb-3 border-2 border-line" />}
           <div className="font-mono text-[8px] tracking-wider text-dust mb-1">6-DIGIT PAIR CODE</div>
           <div className="font-mono text-4xl tracking-[0.35em] text-paper mb-2">{pairCode}</div>
@@ -483,7 +483,7 @@ function Connect({
               ? "Connection problem — see error below."
               : status === "connecting"
                 ? "Connecting… keep this screen open."
-                : "Waiting for your friend to join… keep this screen open."}
+                : "Waiting for someone to join. Keep this screen open."}
           </p>
           <Btn variant="ghost" full onClick={reset}>
             <X className="w-3 h-3" /> CANCEL
@@ -534,7 +534,7 @@ function Connect({
           <p className="font-body text-lg text-paper leading-snug mb-3">
             {status === "error" ? "Connection failed — see error below." : "Connecting…"}
             <br />
-            <span className="text-dust">Keep the app open on both phones. Connection will complete automatically.</span>
+            <span className="text-dust">Keep both apps open. They will connect as soon as the other person joins.</span>
           </p>
           <Btn variant="ghost" full onClick={reset}>
             <X className="w-3 h-3" /> CANCEL
@@ -566,7 +566,7 @@ function Connect({
       )}
 
       <div className="mt-3 pt-3 border-t-2 border-line font-body text-base text-dust leading-snug">
-        <b className="text-paper">Note:</b> Same QR/code ko sab group members scan karein. Connection NAT/network par depend karti hai; TURN relay settings restrictive networks mein madad kar sakti hain.
+        <b className="text-paper">Tip:</b> Share the same QR code with everyone in your group. Connections depend on the network; a TURN relay can help on networks that block direct connections.
       </div>
       <button onClick={() => setShowTurnSettings((v) => !v)} className="mt-3 w-full text-left font-mono text-[8px] tracking-wider text-accent">
         {showTurnSettings ? "HIDE" : "NETWORK OPTIONS · TURN RELAY"}
@@ -574,7 +574,7 @@ function Connect({
       {showTurnSettings && (
         <div className="mt-2 space-y-2 border-t-2 border-line pt-3">
           <p className="font-body text-base text-dust leading-snug">
-            Agar peer milta hai lekin direct connection fail hota hai, apne TURN provider ke URLs/credentials yahan dalo. Ye settings isi device par save hongi; room ke har phone par configure karna hoga.
+            If someone is found but the direct connection fails, enter your TURN provider's URLs and credentials here. These settings are saved on this device; each phone in the room needs its own TURN configuration.
           </p>
           <input
             value={turnConfig.urls}
@@ -685,7 +685,7 @@ function Room({ id, peers, back }: { id: string; peers: PeerInfo[]; back: () => 
       <div className="flex-1 overflow-y-auto noscroll px-3 py-3 space-y-2">
         {!online && !isGlobal && (
           <div className="pixel-corners-sm bg-panel2 border-2 border-line p-2.5 font-body text-base text-dust text-center leading-snug">
-            Friend abhi <b className="text-paper">offline</b> hai. Chat saved hai — wo online aate hi yahan message bhej sakte ho.
+            This friend is <b className="text-paper">offline</b>. Your chat history is saved on this device. New messages can be sent when you are both online.
           </div>
         )}
         {msgs.length === 0 && <div className="text-center font-body text-lg text-dust py-10">Empty room. Send the first message.</div>}
@@ -721,7 +721,7 @@ function Room({ id, peers, back }: { id: string; peers: PeerInfo[]; back: () => 
             setTyping(true);
             window.setTimeout(() => setTyping(false), 1200);
           }}
-          placeholder={online ? "Message…" : "Friend offline hai…"}
+          placeholder={online ? "Write a message…" : "Friend is offline"}
           className="pixel-corners-sm flex-1 bg-panel2 border-2 border-line2 px-3 py-2.5 font-body text-lg text-paper placeholder:text-dust/60 caret-accent focus:border-accent min-w-0 disabled:opacity-50"
         />
         <button

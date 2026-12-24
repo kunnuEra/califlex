@@ -145,7 +145,7 @@ export default function Train() {
       </div>
 
       {/* XP explainer */}
-      <Sheet open={xpHelp} onClose={() => setXpHelp(false)} title="XP KYA HAI?" wide>
+      <Sheet open={xpHelp} onClose={() => setXpHelp(false)} title="WHAT IS XP?" wide>
         <p className="font-body text-lg text-dust leading-snug mb-4">
           XP is your <b className="text-paper">total workout score</b> — it shows how active you are and determines your rank (Bronze → Diamond).
         </p>
@@ -153,10 +153,10 @@ export default function Train() {
           {[
             ["1 PUSH-UP", `${XP_RULES.pushup} XP`, "form-verified rep"],
             ["1 SQUAT", `${XP_RULES.squat} XP`, "form-verified rep"],
-            ["50 STEPS", "1 XP", "roz ke chalne ka score"],
-            ["CHALLENGE JOIN", `${XP_RULES.join} XP`, "ek baar"],
-            ["1v1 DUEL WIN", `${XP_RULES.duelWin} XP`, "jeetne par"],
-            ["REJECTED REP", "0 XP", "anti-cheat se roke gaye"],
+            ["50 STEPS", "1 XP", "Everyday movement"],
+            ["CHALLENGE JOIN", `${XP_RULES.join} XP`, "One-time bonus"],
+            ["1V1 DUEL WIN", `${XP_RULES.duelWin} XP`, "Awarded for a win"],
+            ["REJECTED REP", "0 XP", "Rejected by form checks"],
           ].map(([k, v, d]) => (
             <div key={k} className="flex items-center gap-3 pixel-corners-sm bg-panel2 border-2 border-line px-3 py-2.5">
               <span className="font-mono text-[8.5px] text-paper w-28 shrink-0">{k}</span>

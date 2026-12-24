@@ -126,8 +126,8 @@ export default function Onboarding() {
               <h1 className="font-mono text-[22px] leading-[1.5] text-paper mb-3">
                 WELCOME TO THE <span className="text-accent">ARENA.</span>
               </h1>
-              <Prompt className="mb-1">local-first · open source · built to earn</Prompt>
-              <Prompt className="mb-8">no sign-up. your data never leaves this device.</Prompt>
+              <Prompt className="mb-1">Private by design · Open source · Built for your progress</Prompt>
+              <Prompt className="mb-8">No account needed. Your data stays on this device.</Prompt>
 
               {/* avatar — minimal */}
               <div className="flex items-center gap-4 mb-7">
@@ -140,14 +140,14 @@ export default function Onboarding() {
                 </button>
                 <input id="ob-av" type="file" accept="image/*" hidden onChange={(e) => onAvatar(e.target.files?.[0])} />
                 <div className="font-body text-base text-dust leading-snug">
-                  photo — optional
+                  Profile photo · Optional
                   <br />
-                  <span className="text-dust/60">stored on this device</span>
+                  <span className="text-dust/60">Stored on this device</span>
                 </div>
               </div>
 
               {/* name — minimal cool input */}
-              <Tag className="mb-2">display name</Tag>
+              <Tag className="mb-2">Display name</Tag>
               <div className={box}>
                 <span className="font-body text-2xl text-accent">▌</span>
                 <input
@@ -155,7 +155,7 @@ export default function Onboarding() {
                   value={name}
                   autoFocus
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="your name"
+                  placeholder="Your name"
                   maxLength={30}
                 />
               </div>
@@ -163,7 +163,7 @@ export default function Onboarding() {
               {sugg.length > 0 && (
                 <div className="mt-6">
                   <Tag className="mb-2.5">
-                    <Sparkles className="w-3 h-3 text-accent" /> suggested handles
+                    <Sparkles className="w-3 h-3 text-accent" /> Suggested handles
                   </Tag>
                   <div className="flex flex-wrap gap-1.5">
                     {sugg.map((h) => (
@@ -193,7 +193,7 @@ export default function Onboarding() {
               <h1 className="font-mono text-[22px] leading-[1.5] text-paper mb-3">
                 PICK YOUR <span className="text-accent">HANDLE.</span>
               </h1>
-              <Prompt className="mb-8">instagram-style. short, sharp, yours.</Prompt>
+              <Prompt className="mb-8">Choose a short, memorable username for your profile.</Prompt>
 
               <div className="flex items-center gap-4 mb-2">
                 <span className="text-accent shrink-0">
@@ -217,7 +217,7 @@ export default function Onboarding() {
               </div>
               <Prompt className="mb-6">3–20 chars · a–z 0–9 . _</Prompt>
 
-              {handleTouched && !hOk && <Prompt className="mb-4 text-blood">handle not valid yet</Prompt>}
+              {handleTouched && !hOk && <Prompt className="mb-4 text-blood">This username isn't valid yet.</Prompt>}
 
               {sugg.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
@@ -244,7 +244,7 @@ export default function Onboarding() {
               <h1 className="font-mono text-[22px] leading-[1.5] text-paper mb-3">
                 CONNECT <span className="text-accent">UPI.</span>
               </h1>
-              <Prompt className="mb-8">for sponsor rewards only. never shown publicly.</Prompt>
+              <Prompt className="mb-8">Optional. Used only for sponsor rewards and never shown publicly.</Prompt>
 
               <div className="flex items-center gap-4 mb-2">
                 <span className="text-accent shrink-0">
@@ -264,11 +264,11 @@ export default function Onboarding() {
               </div>
               <Prompt className="mb-6">e.g. kunal@ybl · kunal@paytm</Prompt>
 
-              {upi.length > 3 && !uOk && <Prompt className="mb-4 text-blood">invalid format — name@bank</Prompt>}
+              {upi.length > 3 && !uOk && <Prompt className="mb-4 text-blood">Enter a valid UPI ID, such as name@bank.</Prompt>}
 
               <div className="border-t border-line pt-4 mt-2">
-                <Prompt>califlex is free to enter. no paid contests.</Prompt>
-                <Prompt>upi exists only to pay you your rewards.</Prompt>
+                <Prompt>CaliFlex is free to use. There are no paid contests.</Prompt>
+                <Prompt>Your UPI ID is only used to send rewards to you.</Prompt>
               </div>
             </div>
           )}
@@ -279,7 +279,7 @@ export default function Onboarding() {
               <h1 className="font-mono text-[22px] leading-[1.5] text-paper mb-3">
                 WHERE YOU <span className="text-accent">TRAIN.</span>
               </h1>
-              <Prompt className="mb-8">powers city leaderboards & local challenges.</Prompt>
+              <Prompt className="mb-8">Your city helps personalize local challenges and leaderboards.</Prompt>
 
               <div className="space-y-6">
                 <div>
@@ -287,7 +287,7 @@ export default function Onboarding() {
                     <MapPin className="w-3 h-3 text-accent" /> city
                   </Tag>
                   <div className={box}>
-                    <input className={line} value={city} autoFocus onChange={(e) => setCity(e.target.value)} placeholder="pune" maxLength={40} />
+                    <input className={line} value={city} autoFocus onChange={(e) => setCity(e.target.value)} placeholder="City" maxLength={40} />
                   </div>
                 </div>
                 <div>
@@ -299,7 +299,7 @@ export default function Onboarding() {
                       onChange={(e) => setStateName(e.target.value)}
                     >
                       <option value="" className="bg-panel">
-                        select state
+                        Select a state
                       </option>
                       {INDIAN_STATES.map((s) => (
                         <option key={s} value={s} className="bg-panel">
