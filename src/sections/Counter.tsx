@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, CameraOff, Check, Play, RotateCcw, Save, SwitchCamera, Volume2, VolumeX } from "lucide-react";
-import { RepEngine, SKELETON, type EngineState, type Kind, type LM } from "../lib/repEngine";
+import { SKELETON, type EngineState, type Kind, type LM } from "../lib/repEngine";
 import { RepEngine2 } from "../lib/repEngine2";
 import { loadPose } from "../lib/pose";
 import { Btn } from "../components/ui";
@@ -28,15 +28,6 @@ import { notifySetDone } from "../lib/notify";
 
 type Phase = "off" | "camera" | "posecheck" | "countdown" | "live";
 
-// Switchable rep engines for local A/B testing: BEST (3D world angle +
-// OneEuro + hysteresis, the research consensus), DISTANCE (normalized
-// shoulder-wrist distance), LEGACY (original v1 engine).
-type EngineChoice = "angle3d" | "distance" | "legacy";
-
-function makeEngine(choice: EngineChoice, kind: Kind) {
-  return choice === "legacy" ? new RepEngine(kind) : new RepEngine2(kind, { mode: choice });
-}
-
 const DET_W = 320; // detection canvas width — kitna sasta, utna fast
 const DET_H = 240;
 const DET_MS = 50; // 20 Hz
@@ -46,7 +37,7 @@ export default function Counter({ kind }: { kind: Kind }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const detRef = useRef<HTMLCanvasElement | null>(null);
-  const engine = useRef<RepEngine | RepEngine2>(new RepEngine2(kind, { mode: "angle3d" }));
+  const engine = useRef<RepEngine2>(new RepEngine2(kind, { mode: "angle3d" }));
   const raf = useRef(0);
   const streamRef = useRef<MediaStream | null>(null);
   const startedAt = useRef(0);
@@ -60,7 +51,6 @@ export default function Counter({ kind }: { kind: Kind }) {
   const poseBadSince = useRef(0);
   const spokenRef = useRef("");
   const lastSayAt = useRef(0);
-  const engineModeRef = useRef<EngineChoice>("angle3d");
   const countdownEndsAt = useRef(0);
   const cdShown = useRef(0);
 
@@ -82,13 +72,11 @@ export default function Counter({ kind }: { kind: Kind }) {
   const [cd, setCd] = useState(0);
   const [poseDone, setPoseDone] = useState(false);
   const [showPosePop, setShowPosePop] = useState(false);
-  const [engineChoice, setEngineChoice] = useState<EngineChoice>("angle3d");
   // loop ke andar fresh phase chahiye → ref mirror
   const phaseRef = useRef<Phase>("off");
 
   soundRef.current = s.settings.sound;
   hapticsRef.current = s.settings.haptics;
-  engineModeRef.current = engineChoice;
 
   useEffect(() => {
     engine.current.reset(kind);
@@ -185,7 +173,7 @@ export default function Counter({ kind }: { kind: Kind }) {
     if (st.inPosition && st.formOk) {
       if (!poseOkSince.current) poseOkSince.current = now;
       poseBadSince.current = 0;
-      say("checking");
+      say(kind === "squat" ? "squatChecking" : "checking");
       if (now - poseOkSince.current > 1100) {
         // POSE DONE
         setPoseDone(true);
@@ -202,7 +190,8 @@ export default function Counter({ kind }: { kind: Kind }) {
       if (!poseBadSince.current) poseBadSince.current = now;
       if (now - poseBadSince.current > 350) {
         poseOkSince.current = 0;
-        if (!st.inPosition) say(st.feedback.includes("floor") || st.feedback.includes("plank") || st.feedback.includes("horizontal") ? "notFlat" : st.feedback.includes("hidden") ? "hidden" : "notFound");
+        if (kind === "squat") say(st.inPosition ? "squatStand" : "notFound");
+        else if (!st.inPosition) say(st.feedback.includes("floor") || st.feedback.includes("plank") || st.feedback.includes("horizontal") ? "notFlat" : st.feedback.includes("hidden") ? "hidden" : "notFound");
         else say("hands");
       }
     }
@@ -291,7 +280,7 @@ export default function Counter({ kind }: { kind: Kind }) {
       setPoseDone(false);
       poseOkSince.current = 0;
       spokenRef.current = "";
-      say("welcome", true);
+      say(kind === "squat" ? "squatWelcome" : "welcome", true);
 
       const loop = () => {
         const now = performance.now();
@@ -320,9 +309,9 @@ export default function Counter({ kind }: { kind: Kind }) {
             try {
               const res = pose.detectForVideo(detRef.current!, now);
               lm = (res.landmarks?.[0] as LM[] | undefined) ?? null;
-              // v2 engines 3D world landmarks se angle lete hain; legacy 2D image landmarks
+              // all engines use 3D world landmarks when available (360° camera angles)
               const world = (res.worldLandmarks?.[0] as LM[] | undefined) ?? null;
-              feed = engineModeRef.current === "legacy" ? lm : (world ?? lm);
+              feed = world ?? lm;
             } catch {
               lm = null;
               feed = null;
@@ -335,8 +324,8 @@ export default function Counter({ kind }: { kind: Kind }) {
             if (hudAngle.current) hudAngle.current.textContent = `${Math.round(st.angle)}°`;
             if (hudFeed.current && hudFeed.current.textContent !== st.feedback) hudFeed.current.textContent = st.feedback;
             if (hudBar.current) {
-              const up = kind === "pushup" ? 150 : 160;
-              const dn = kind === "pushup" ? 95 : 105;
+              const up = kind === "pushup" ? 132 : 148;
+              const dn = kind === "pushup" ? 102 : 112;
               const p = Math.max(0, Math.min(1, (up + 20 - st.angle) / (up + 20 - (dn - 30))));
               hudBar.current.style.height = `${p * 100}%`;
             }
@@ -418,16 +407,6 @@ export default function Counter({ kind }: { kind: Kind }) {
     setPhase("camera");
   };
 
-  const switchEngine = (choice: EngineChoice) => {
-    if (choice === engineChoice) return;
-    setEngineChoice(choice);
-    engine.current = makeEngine(choice, kind);
-    lastRepAt.current = 0;
-    streakRef.current = 0;
-    setCount(0);
-    setRejected(0);
-  };
-
   const mirror = phase !== "off" && facing === "user";
   const step = phase === "off" || phase === "camera" ? 1 : phase === "posecheck" ? 2 : 3;
 
@@ -458,7 +437,7 @@ export default function Counter({ kind }: { kind: Kind }) {
             </div>
             <div className="font-mono text-[11px] mb-2">{kind === "pushup" ? "AI PUSH-UP COUNTER" : "AI SQUAT COUNTER"}</div>
             <p className="font-body text-lg text-dust max-w-xs leading-tight">
-              Place the phone on the floor ~2m away, <b className="text-paper">side-on</b>. Full body in frame. Video never leaves this device.
+              Place the phone ~2m away at <b className="text-paper">any angle</b> — side, front or diagonal. Full body in frame. Video never leaves this device.
             </p>
             {loading && <div className="mt-4 font-mono text-[9px] text-accent blink">{loading}</div>}
             {err && <div className="mt-4 font-body text-base text-blood max-w-xs">{err}</div>}
@@ -516,7 +495,7 @@ export default function Counter({ kind }: { kind: Kind }) {
             <div className="rise">
               <div className="font-mono text-[10px] tracking-[0.2em] text-accent mb-3">STEP 1 · CAMERA ON</div>
               <p className="font-body text-xl text-paper leading-tight mb-5 max-w-xs">
-                Get <b className="text-accent">side-on</b> now — full body in frame. I'll call out when to set the pose.
+                Get in frame at <b className="text-accent">any angle</b> now — full body visible. I'll call out when to set the pose.
               </p>
               <Btn onClick={beginPoseCheck}>
                 <Play className="w-3.5 h-3.5" /> START POSE CHECK
@@ -530,7 +509,9 @@ export default function Counter({ kind }: { kind: Kind }) {
           <div className="absolute inset-x-3 top-12 pointer-events-none">
             <div className="bg-black/75 border-2 border-accent px-3 py-2.5 rise">
               <div className="font-mono text-[8px] tracking-[0.2em] text-accent mb-1">STEP 2 · POSE CHECK</div>
-              <div className="font-body text-lg text-paper leading-tight">Plank position me aa — body ek seedhi line me</div>
+              <div className="font-body text-lg text-paper leading-tight">
+                {kind === "pushup" ? "Plank position me aa — body ek seedhi line me" : "Seedha khada ho — full body frame me"}
+              </div>
             </div>
           </div>
         )}
@@ -560,16 +541,6 @@ export default function Counter({ kind }: { kind: Kind }) {
         {phase === "live" && (
           <div className="absolute top-12 left-3 bg-mint text-onaccent px-2 py-1 font-mono text-[8px] tracking-widest pointer-events-none ring-pulse">COUNTING</div>
         )}
-      </div>
-
-      {/* ---------- engine switch (local A/B test) ---------- */}
-      <div className="mt-3">
-        <div className="font-mono text-[8px] tracking-[0.18em] text-dust mb-1.5">REP ENGINE — SWITCH TO COMPARE</div>
-        <div className="grid grid-cols-3 gap-2">
-          <Btn variant={engineChoice === "angle3d" ? "soft" : "ghost"} onClick={() => switchEngine("angle3d")}>BEST · 3D</Btn>
-          <Btn variant={engineChoice === "distance" ? "soft" : "ghost"} onClick={() => switchEngine("distance")}>DISTANCE</Btn>
-          <Btn variant={engineChoice === "legacy" ? "soft" : "ghost"} onClick={() => switchEngine("legacy")}>LEGACY</Btn>
-        </div>
       </div>
 
       {/* ---------- controls ---------- */}
@@ -616,11 +587,11 @@ export default function Counter({ kind }: { kind: Kind }) {
       <div className="mt-3 pixel-corners bg-panel border-2 border-line p-3">
         <div className="font-mono text-[8px] tracking-[0.18em] text-dust mb-2">REP COUNTS ONLY IF</div>
         <ul className="font-body text-base text-dust leading-snug space-y-0.5">
-          <li>• elbow &lt; 95° at the bottom, full lockout &gt; 150° at the top</li>
-          <li>• shoulder–hip–ankle line ≥ 150° (hip sag = reject)</li>
-          <li>• body actually moves down (arm-only move = reject)</li>
-          <li>• rep time 0.55–8s (bouncing = reject)</li>
-          <li>• engine: {engineChoice === "angle3d" ? "BEST 3D (default)" : engineChoice === "distance" ? "DISTANCE" : "LEGACY"} — switch to compare</li>
+          <li>{kind === "pushup" ? "• elbow ≤ 102° at the bottom, lockout ≥ 132° at the top" : "• knee ≤ 112° at the bottom, standing lockout ≥ 148° at the top"}</li>
+          <li>• full range of motion (shallow / half reps reject)</li>
+          <li>• body line check soft hai — 1-2 noisy frames rep ko nahi maarte</li>
+          <li>• rep time 0.18–8s (bouncing / zyada pause reject)</li>
+          <li>• 3D world landmarks + OneEuro filter — side, front, back ya diagonal, kisi bhi angle se chalta hai</li>
         </ul>
       </div>
     </div>

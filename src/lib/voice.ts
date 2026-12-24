@@ -88,7 +88,10 @@ export function stopSpeaking() {
 /** Camera ke liye standard pose instructions. */
 export const LINES = {
   welcome: "Camera on. Place the phone on the floor, side-on. Keep your full body in frame.",
+  squatWelcome: "Camera on. Place the phone two meters away. Stand tall with your full body in frame.",
   checking: "Checking your pose. Get into plank position.",
+  squatChecking: "Checking your pose. Stand tall, full body visible.",
+  squatStand: "Stand up straight, full body in frame.",
   good: "Excellent. Pose locked.",
   notFound: "No body detected. Move back a little.",
   hidden: "Key joints are hidden. Move sideways.",

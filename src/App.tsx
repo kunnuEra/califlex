@@ -11,6 +11,7 @@ import { cn } from "./utils/cn";
 import { unlockAudio } from "./lib/audio";
 import { primeVoices } from "./lib/voice";
 import { notifyPermission, requestNotifyPermission } from "./lib/notify";
+import { isNativeRunTracker, runNative } from "./lib/runNative";
 
 const TABS = [
   { id: "train", label: "TRAIN", icon: Dumbbell },
@@ -45,12 +46,25 @@ function Shell() {
     const once = () => {
       unlockAudio();
       primeVoices();
-      if (s.settings.notifySystem && notifyPermission() === "default") void requestNotifyPermission();
+      if (s.onboarded && notifyPermission() === "default") void requestNotifyPermission();
       window.removeEventListener("pointerdown", once);
     };
     window.addEventListener("pointerdown", once, { once: false });
     return () => window.removeEventListener("pointerdown", once);
-  }, [s.settings.notifySystem]);
+  }, [s.onboarded]);
+
+  // Native app: onboarding ke baad ek baar notification permission maango
+  // (download/first open par user ko prompt mile, baad me start par reject na ho)
+  useEffect(() => {
+    if (!s.onboarded || !isNativeRunTracker()) return;
+    try {
+      if (localStorage.getItem("califlex.notifAsked")) return;
+      localStorage.setItem("califlex.notifAsked", "1");
+    } catch {
+      /* ignore */
+    }
+    void runNative.requestNotificationPermission().catch(() => {});
+  }, [s.onboarded]);
 
   const go = (i: number) => {
     const el = pager.current;

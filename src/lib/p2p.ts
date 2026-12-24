@@ -9,7 +9,7 @@
      - 6-digit room code hi room ka password hai (discovery encrypted)
    ========================================================================= */
 
-import { joinRoom } from "trystero";
+import { getRelaySockets, joinRoom } from "trystero";
 import type { MessageAction, Room } from "trystero";
 
 export type Wire =
@@ -48,20 +48,63 @@ export type Sub = Partial<Handlers>;
 const APP_ID = "califlex-p2p-v1";
 const CODE_RE = /^\d{6}$/;
 
+const RELAY_URLS = [
+  "wss://relay.nostr.com",
+  "wss://nostr.azzamo.net",
+  "wss://bucket.coracle.social",
+  "wss://nostr.hifish.org",
+  "wss://relay.angor.io",
+  "wss://relay.ditto.pub",
+  "wss://nostr-01.yakihonne.com",
+  "wss://relay.nostr.net",
+];
+
+const ICE_SERVERS: RTCIceServer[] = [
+  { urls: "stun:stun.l.google.com:19302" },
+  { urls: "stun:stun1.l.google.com:19302" },
+  { urls: "stun:stun2.l.google.com:19302" },
+  { urls: "stun:stun3.l.google.com:19302" },
+  { urls: "stun:stun4.l.google.com:19302" },
+  { urls: "stun:stun.cloudflare.com:3478" },
+  { urls: "stun:stun.nextcloud.com:443" },
+];
+
+export function relayStats() {
+  try {
+    const socks = Object.values(getRelaySockets());
+    let open = 0;
+    let connecting = 0;
+    socks.forEach((ws) => {
+      try {
+        if (ws.readyState === WebSocket.OPEN) open++;
+        else if (ws.readyState === WebSocket.CONNECTING) connecting++;
+      } catch {
+        /* ignore */
+      }
+    });
+    return { open, connecting, total: socks.length };
+  } catch {
+    return { open: 0, connecting: 0, total: 0 };
+  }
+}
+
 class P2P {
   private room: Room | null = null;
   private action: MessageAction | null = null;
   private peers = new Map<string, PeerInfo>();
+  private transports = new Map<string, Set<string>>();
+  private friendByTransport = new Map<string, string>();
   private subs = new Set<Sub>();
   private joinGen = 0;
   private myHello: Omit<PeerInfo, "since"> | null = null;
+  private statusDetail = "";
   status: Status = "idle";
   roomCode = "";
 
   /** ek component ke liye events suno — unsubscribe wapas kar do */
   subscribe(s: Sub) {
     this.subs.add(s);
-    s.onStatus?.(this.status);
+    s.onStatus?.(this.status, this.statusDetail);
     s.onPeers?.([...this.peers.values()]);
     return () => {
       this.subs.delete(s);
@@ -75,7 +118,8 @@ class P2P {
 
   private setStatus(s: Status, d?: string) {
     this.status = s;
-    this.subs.forEach((x) => x.onStatus?.(s, d));
+    this.statusDetail = d ?? "";
+    this.subs.forEach((x) => x.onStatus?.(s, this.statusDetail));
   }
 
   private emitPeers() {
@@ -101,9 +145,17 @@ class P2P {
 
     let room: Room;
     try {
-      room = joinRoom({ appId: APP_ID, password: `califlex:${c}`, relayConfig: { warnOnRelayFailure: false } }, `cf-${c}`);
+      room = joinRoom(
+        {
+          appId: APP_ID,
+          password: `califlex:${c}`,
+          relayConfig: { urls: RELAY_URLS, redundancy: RELAY_URLS.length, warnOnRelayFailure: false },
+          rtcConfig: { iceServers: ICE_SERVERS },
+        },
+        `cf-${c}`,
+      );
     } catch (e) {
-      this.setStatus("error", "relay failed");
+      this.setStatus("error", `join-failed: ${e instanceof Error ? e.message : "Could not start P2P"}`);
       throw e instanceof Error ? e : new Error("Could not start P2P");
     }
     this.room = room;
@@ -116,9 +168,20 @@ class P2P {
       const w = raw as unknown as Wire;
       const peerId = ctx.peerId;
       if (w.t === "hello") {
-        const prev = this.peers.get(peerId);
-        this.peers.set(peerId, {
-          id: peerId,
+        // Transport peerId Trystero ka ephemeral id hai; hello.id hamara
+        // stable deviceId hai. Friends/chats ko stable id se key karo taaki
+        // app restart/reconnect ke baad bhi wahi chat + friend rahe.
+        const friendId = w.id || peerId;
+        const prev = this.peers.get(friendId);
+        this.friendByTransport.set(peerId, friendId);
+        let set = this.transports.get(friendId);
+        if (!set) {
+          set = new Set();
+          this.transports.set(friendId, set);
+        }
+        set.add(peerId);
+        this.peers.set(friendId, {
+          id: friendId,
           name: w.name || "Athlete",
           handle: w.handle || "athlete",
           city: w.city,
@@ -127,28 +190,39 @@ class P2P {
           since: prev?.since ?? Date.now(),
         });
         this.emitPeers();
+        if (this.roomCode) rememberRoom(this.roomCode);
         if (this.status !== "online") this.setStatus("online");
-        if (!prev) this.emitWire({ ...w, id: peerId }, peerId);
+        if (!prev) this.emitWire({ ...w, id: friendId }, friendId);
         return;
       }
-      this.emitWire(w, peerId);
+      const fromId = this.friendByTransport.get(peerId) ?? peerId;
+      this.emitWire(w, fromId);
     });
 
     room.onPeerJoin(({ peerId }) => {
       if (gen !== this.joinGen) return;
+      if (this.status !== "online") this.setStatus("connecting", "Peer found — finalizing direct connection…");
       this.sendHelloTo(peerId);
     });
 
     room.onPeerLeave(({ peerId }) => {
       if (gen !== this.joinGen) return;
-      this.peers.delete(peerId);
+      const friendId = this.friendByTransport.get(peerId);
+      this.friendByTransport.delete(peerId);
+      if (friendId) {
+        const set = this.transports.get(friendId);
+        set?.delete(peerId);
+        if (set && set.size > 0) return;
+        this.transports.delete(friendId);
+        this.peers.delete(friendId);
+      }
       this.emitPeers();
       if (this.peers.size === 0 && this.room === room) this.setStatus("waiting");
     });
 
     room.onError((err) => {
       if (gen !== this.joinGen) return;
-      if (err.code === "relay-failed" || err.code === "identity-failed") this.setStatus("error", err.code);
+      this.setStatus("error", `${err.code}: ${err.message}`);
     });
 
     try {
@@ -156,7 +230,9 @@ class P2P {
       if (gen !== this.joinGen) return;
       if (this.status === "waiting") this.setStatus("connecting");
     } catch (e) {
-      if (gen === this.joinGen) this.setStatus("error", "relay failed");
+      if (gen === this.joinGen) {
+        this.setStatus("error", `ready-failed: ${e instanceof Error ? e.message : "Could not join room"}`);
+      }
       throw e instanceof Error ? e : new Error("Could not join room");
     }
   }
@@ -182,7 +258,15 @@ class P2P {
   /* ---------------- send ---------------- */
   send(w: Wire) {
     if (!this.action) return false;
-    if (w.t === "chat" && w.to && w.to !== "global") return this.sendWire(w, w.to);
+    if (w.t === "chat" && w.to && w.to !== "global") {
+      const targets = this.transports.get(w.to);
+      if (!targets || targets.size === 0) return false;
+      let sent = false;
+      targets.forEach((peerId) => {
+        if (this.sendWire(w, peerId)) sent = true;
+      });
+      return sent;
+    }
     return this.sendWire(w);
   }
 
@@ -209,8 +293,37 @@ class P2P {
       }
     }
     this.peers.clear();
+    this.transports.clear();
+    this.friendByTransport.clear();
     this.setStatus("idle");
     this.emitPeers();
+  }
+}
+
+const LAST_ROOM_KEY = "califlex.lastRoom";
+
+export function savedRoomCode() {
+  try {
+    const c = localStorage.getItem(LAST_ROOM_KEY) ?? "";
+    return CODE_RE.test(c) ? c : "";
+  } catch {
+    return "";
+  }
+}
+
+export function rememberRoom(code: string) {
+  try {
+    if (CODE_RE.test(code)) localStorage.setItem(LAST_ROOM_KEY, code);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function clearSavedRoomCode() {
+  try {
+    localStorage.removeItem(LAST_ROOM_KEY);
+  } catch {
+    /* ignore */
   }
 }
 

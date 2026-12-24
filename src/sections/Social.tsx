@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Hash, Image as ImageIcon, QrCode, ScanLine, Send, Trash2, UserPlus, Wifi, WifiOff, X } from "lucide-react";
 import { Avatar, Btn, Label, Seg, ago, clock } from "../components/ui";
 import { makeThemedQr } from "../lib/qr";
-import { net, deviceId, type PeerInfo, type Wire } from "../lib/p2p";
+import { net, deviceId, relayStats, savedRoomCode, clearSavedRoomCode, type PeerInfo, type Wire } from "../lib/p2p";
 import { randomPairCode } from "../lib/relay";
 import { useStore, xpOf, uid, type ChatMsg } from "../store";
 import { cn } from "../utils/cn";
@@ -41,7 +41,9 @@ function Chats() {
   const [room, setRoom] = useState<string | null>(null);
   const [peers, setPeers] = useState<PeerInfo[]>([]);
   const [status, setStatus] = useState<string>("idle");
+  const [statusDetail, setStatusDetail] = useState("");
   const sRef = useRef(s);
+  const liveIdsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     sRef.current = s;
   }, [s]);
@@ -49,12 +51,32 @@ function Chats() {
   /* ---- network wiring (ek hi baar) ---- */
   useEffect(() => {
     net.setHandlers({
-      onStatus: (st) => setStatus(st),
+      onStatus: (st, d) => {
+        setStatus(st);
+        setStatusDetail(d ?? "");
+      },
       onPeers: (p) => {
         setPeers(p);
+        const liveIds = new Set(p.map((x) => x.id));
+        const prevLive = liveIdsRef.current;
+        liveIdsRef.current = liveIds;
         set((prev) => {
           const peers = { ...prev.peers };
-          p.forEach((x) => (peers[x.id] = { id: x.id, name: x.name, handle: x.handle, city: x.city, connectedAt: peers[x.id]?.connectedAt ?? Date.now(), lastSeen: Date.now() }));
+          // jo pehle live tha aur ab nahi hai → offline lastSeen stamp
+          Object.keys(peers).forEach((id) => {
+            if (prevLive.has(id) && !liveIds.has(id)) peers[id] = { ...peers[id], lastSeen: Date.now() };
+          });
+          p.forEach(
+            (x) =>
+              (peers[x.id] = {
+                id: x.id,
+                name: x.name,
+                handle: x.handle,
+                city: x.city,
+                connectedAt: peers[x.id]?.connectedAt ?? Date.now(),
+                lastSeen: Date.now(),
+              }),
+          );
           return { ...prev, peers };
         });
       },
@@ -91,6 +113,12 @@ function Chats() {
       const p = sRef.current.profile;
       net.hello({ id: deviceId, name: p.name || "Athlete", handle: p.handle || "athlete", city: p.city, state: p.stateName, xp: xpOf(sRef.current) });
     };
+    // app reopen / Social mount par pehle wale room me auto-reconnect karo
+    // taaki friends wapas online ho jayein aur saved chats live ho sakein.
+    if (net.status === "idle") {
+      const code = savedRoomCode();
+      if (code) void net.connect(code).catch(() => {});
+    }
     const t = window.setInterval(sendHello, 4000);
     sendHello();
     return () => window.clearInterval(t);
@@ -98,41 +126,65 @@ function Chats() {
 
   if (room) return <Room id={room} peers={peers} back={() => setRoom(null)} />;
 
-  const rooms = peers.map((p) => p.id);
+  const onlineIds = new Set(peers.map((p) => p.id));
+  const rooms = Array.from(
+    new Set([
+      ...peers.map((p) => p.id),
+      ...Object.keys(s.peers),
+      ...Object.keys(s.chats).filter((id) => id !== "global"),
+    ]),
+  ).sort((a, b) => {
+    const aa = onlineIds.has(a) ? 1 : 0;
+    const bb = onlineIds.has(b) ? 1 : 0;
+    if (aa !== bb) return bb - aa;
+    const am = (s.chats[a] ?? [])[(s.chats[a] ?? []).length - 1]?.at ?? 0;
+    const bm = (s.chats[b] ?? [])[(s.chats[b] ?? []).length - 1]?.at ?? 0;
+    return bm - am;
+  });
 
   return (
     <>
       <GlobalComingSoon />
-      <Connect status={status} peers={peers} onPeers={setPeers} />
+      <Connect status={status} statusDetail={statusDetail} peers={peers} />
 
-      <Label right={<span className="font-mono text-[7.5px] text-dust">{peers.length} ONLINE</span>}>ROOMS</Label>
+      <Label right={<span className="font-mono text-[7.5px] text-dust">{peers.length} ONLINE{rooms.length ? ` · ${rooms.length} FRIENDS` : ""}</span>}>ROOMS</Label>
       <div className="card pixel divide-y-2 divide-line">
         {rooms.map((id) => {
           const msgs = s.chats[id] ?? [];
           const last = msgs[msgs.length - 1];
           const p = peers.find((x) => x.id === id);
+          const meta = s.peers[id];
+          const online = !!p;
+          const name = p?.name ?? meta?.name ?? "Friend";
+          const lastSeen = p ? Date.now() : (meta?.lastSeen ?? 0);
           return (
             <button key={id} onClick={() => setRoom(id)} className="cv-auto w-full flex items-center gap-3 px-3.5 py-3 text-left px-btn">
-              {id === "global" ? (
-                <div className="w-11 h-11 grid place-items-center bg-panel2 border-2 border-accent text-accent shrink-0">
-                  <Hash className="w-5 h-5" />
-                </div>
-              ) : (
-                <Avatar name={p?.name ?? "?"} size={44} ring="var(--mint)" />
-              )}
+              <div className="relative shrink-0">
+                <Avatar name={name} size={44} ring={online ? "var(--mint)" : "var(--line2)"} />
+                <span className={cn("absolute -bottom-0.5 -right-0.5 w-3 h-3 border-2 border-bg", online ? "bg-mint blink" : "bg-dust")} />
+              </div>
               <div className="flex-1 min-w-0">
                 <div className="flex justify-between gap-2">
-                  <span className="font-body text-lg text-paper truncate leading-tight">{id === "global" ? "CALIFLEX GLOBAL" : p?.name ?? "Peer"}</span>
+                  <span className="font-body text-lg text-paper truncate leading-tight">{name}</span>
                   {last && <span className="font-mono text-[7px] text-dust shrink-0">{ago(last.at)}</span>}
                 </div>
-                <div className="font-body text-base text-dust truncate leading-tight">
-                  {last ? `${last.mine ? "YOU: " : ""}${last.text ?? (last.imgId ? "PHOTO" : "")}` : "Say something…"}
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className={cn("font-mono text-[7px] tracking-wider shrink-0", online ? "text-mint" : "text-dust")}>
+                    {online ? "ONLINE" : lastSeen ? `OFFLINE · ${ago(lastSeen)}` : "OFFLINE"}
+                  </span>
+                  <span className="font-body text-base text-dust truncate leading-tight">
+                    {last ? `${last.mine ? "YOU: " : ""}${last.text ?? (last.imgId ? "PHOTO" : "")}` : online ? "Say something…" : "Chat saved"}
+                  </span>
                 </div>
               </div>
             </button>
           );
         })}
-        {rooms.length === 0 && <div className="p-3.5 font-body text-base text-dust">No friends connected yet. Tap HOST or JOIN above to connect.</div>}
+        {rooms.length === 0 && (
+          <div className="p-3.5 font-body text-base text-dust">
+            No friends yet. Tap HOST or JOIN above to connect — friend aur chat save rahenge, wo offline ho to bhi yahin dikhega.
+          </div>
+        )}
       </div>
 
       <div className="mt-3 pixel-corners bg-panel border-2 border-line p-3 flex items-start gap-2.5">
@@ -166,8 +218,35 @@ function addMsg(prev: ReturnType<typeof useStore>["s"], room: string, m: ChatMsg
 /* ======================= Connect (host / join) ======================= */
 /* Trystero P2P: dono phones ek hi 6-digit code pe join karte hain.
    Koi PC/server nahi — public signaling relays, phir direct phone-to-phone. */
-function Connect({ status, peers, onPeers }: { status: string; peers: PeerInfo[]; onPeers: (p: PeerInfo[]) => void }) {
+function p2pErrorText(detail: string) {
+  const code = detail.split(":")[0];
+  const map: Record<string, string> = {
+    "relay-failed": "Signaling relays not reachable. Check internet and retry.",
+    "identity-failed": "Secure identity failed. Retry.",
+    "peer-connect-failed": "Friend found, but direct connection failed. Try same Wi-Fi or hotspot.",
+    "decrypt-failed": "Room code mismatch. Enter the same code on both phones.",
+    "handshake-failed": "Secure handshake failed. Enter the same code on both phones and retry.",
+    "room-full": "Room is full. Create a new code.",
+    "banned": "This device was blocked from the room.",
+    "peer-error": "Connection error with peer. Retry.",
+    "plugin-failed": "P2P plugin failed to load. Retry.",
+    "ready-failed": "Could not join room. Check internet and retry.",
+    "join-failed": "Could not start P2P. Check internet and retry.",
+  };
+  return map[code] ?? "Connection failed. Check internet and retry.";
+}
+
+function Connect({
+  status,
+  statusDetail,
+  peers,
+}: {
+  status: string;
+  statusDetail: string;
+  peers: PeerInfo[];
+}) {
   const [mode, setMode] = useState<null | "host" | "join">(null);
+  const [relays, setRelays] = useState({ open: 0, connecting: 0, total: 0 });
   const [qr, setQr] = useState("");
   const [pairCode, setPairCode] = useState("");
   const [joinCode, setJoinCode] = useState("");
@@ -189,6 +268,14 @@ function Connect({ status, peers, onPeers }: { status: string; peers: PeerInfo[]
   };
 
   useEffect(() => () => stopScan(), []);
+
+  useEffect(() => {
+    if (status === "idle" || status === "online") return;
+    const update = () => setRelays(relayStats());
+    update();
+    const id = window.setInterval(update, 1000);
+    return () => window.clearInterval(id);
+  }, [status]);
 
   const startScan = async () => {
     setErr("");
@@ -280,8 +367,9 @@ function Connect({ status, peers, onPeers }: { status: string; peers: PeerInfo[]
         <span className="font-mono text-[9px] text-mint tracking-wider">P2P CONNECTED · {peers.length} PEER</span>
         <button
           onClick={() => {
+            // explicit disconnect = auto-reconnect band; friend/chats saved rahenge
+            clearSavedRoomCode();
             net.close();
-            onPeers([]);
             setMode(null);
             setPairCode("");
             setQr("");
@@ -338,7 +426,11 @@ function Connect({ status, peers, onPeers }: { status: string; peers: PeerInfo[]
           <div className="font-mono text-[8px] tracking-wider text-dust mb-1">6-DIGIT PAIR CODE</div>
           <div className="font-mono text-4xl tracking-[0.35em] text-paper mb-2">{pairCode}</div>
           <p className="font-body text-base text-dust leading-snug mb-3">
-            {status === "connecting" ? "Connecting… keep this screen open." : "Waiting for your friend to join… keep this screen open."}
+            {status === "error"
+              ? "Connection problem — see error below."
+              : status === "connecting"
+                ? "Connecting… keep this screen open."
+                : "Waiting for your friend to join… keep this screen open."}
           </p>
           <Btn variant="ghost" full onClick={reset}>
             <X className="w-3 h-3" /> CANCEL
@@ -387,7 +479,7 @@ function Connect({ status, peers, onPeers }: { status: string; peers: PeerInfo[]
         <div className="mt-1 text-center">
           <div className="font-mono text-lg tracking-[0.35em] text-paper mb-2">{joinCode}</div>
           <p className="font-body text-lg text-paper leading-snug mb-3">
-            Connecting…
+            {status === "error" ? "Connection failed — see error below." : "Connecting…"}
             <br />
             <span className="text-dust">Keep the app open on both phones. Connection will complete automatically.</span>
           </p>
@@ -397,7 +489,25 @@ function Connect({ status, peers, onPeers }: { status: string; peers: PeerInfo[]
         </div>
       )}
 
+      {status === "error" && (
+        <div className="mt-3 p-2.5 border-2 border-blood/60 bg-blood/10 font-body text-base text-blood leading-snug">
+          <b>{p2pErrorText(statusDetail)}</b>
+          {statusDetail && <div className="font-mono text-[7.5px] text-dust mt-1 break-words">{statusDetail}</div>}
+        </div>
+      )}
+
+      {status === "connecting" && statusDetail && (
+        <div className="mt-2 font-mono text-[8px] text-dust text-center break-words">{statusDetail}</div>
+      )}
+
       {err && <div className="mt-3 font-body text-base text-blood">{err}</div>}
+
+      {status !== "idle" && status !== "online" && (
+        <div className="mt-3 flex items-center justify-center gap-2 font-mono text-[7.5px] tracking-wider text-dust">
+          <span className={cn("w-1.5 h-1.5", relays.open > 0 ? "bg-mint" : "bg-blood")} />
+          RELAYS {relays.open}/{relays.total} ONLINE{relays.connecting ? ` · ${relays.connecting} CONNECTING` : ""}
+        </div>
+      )}
 
       <div className="mt-3 pt-3 border-t-2 border-line font-body text-base text-dust leading-snug">
         <b className="text-paper">Note:</b> To scan the QR, tap SCAN QR, or simply type the 6-digit code shown on the host's screen.
@@ -415,7 +525,11 @@ function Room({ id, peers, back }: { id: string; peers: PeerInfo[]; back: () => 
   const file = useRef<HTMLInputElement>(null);
   const msgs = s.chats[id] ?? [];
   const p = peers.find((x) => x.id === id);
+  const meta = s.peers[id];
   const isGlobal = id === "global";
+  const online = isGlobal || !!p;
+  const name = isGlobal ? "CALIFLEX GLOBAL" : (p?.name ?? meta?.name ?? "Friend");
+  const handle = p?.handle ?? meta?.handle ?? "?";
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
@@ -423,7 +537,7 @@ function Room({ id, peers, back }: { id: string; peers: PeerInfo[]; back: () => 
 
   const send = async (t = text) => {
     const clean = t.trim();
-    if (!clean) return;
+    if (!clean || !online) return;
     const m: ChatMsg = { id: uid(), room: id, from: deviceId, text: clean, at: Date.now(), mine: true };
     set((prev) => addMsg(prev, id, m));
     net.send({ t: "chat", id: m.id, to: id, text: clean, at: m.at });
@@ -432,7 +546,7 @@ function Room({ id, peers, back }: { id: string; peers: PeerInfo[]; back: () => 
   };
 
   const sendPhoto = async (f?: File) => {
-    if (!f) return;
+    if (!f || !online) return;
     try {
       const blob = await compress(f);
       const imgId = "img_" + uid();
@@ -461,11 +575,11 @@ function Room({ id, peers, back }: { id: string; peers: PeerInfo[]; back: () => 
         <button onClick={back} className="px-btn -ml-1 p-1 text-dust hover:text-accent" aria-label="Back">
           <ArrowLeft className="w-5 h-5" />
         </button>
-        {isGlobal ? <Hash className="w-5 h-5 text-accent shrink-0" /> : <Avatar name={p?.name ?? "?"} size={34} ring="var(--mint)" />}
+        {isGlobal ? <Hash className="w-5 h-5 text-accent shrink-0" /> : <Avatar name={name} size={34} ring={online ? "var(--mint)" : "var(--line2)"} />}
         <div className="flex-1 min-w-0">
-          <div className="font-body text-lg text-paper truncate leading-tight">{isGlobal ? "CALIFLEX GLOBAL" : p?.name ?? "Peer"}</div>
+          <div className="font-body text-lg text-paper truncate leading-tight">{name}</div>
           <div className="font-mono text-[7px] text-dust truncate">
-            {isGlobal ? "SAB CONNECTED PEERS KO JAYEGA" : `@${p?.handle ?? "?"} · DIRECT P2P`}
+            {isGlobal ? "SAB CONNECTED PEERS KO JAYEGA" : `@${handle} · ${online ? "ONLINE · DIRECT P2P" : "OFFLINE"}`}
           </div>
         </div>
         <button onClick={clearRoom} className="px-btn text-dust hover:text-blood p-1" aria-label="Clear">
@@ -474,20 +588,17 @@ function Room({ id, peers, back }: { id: string; peers: PeerInfo[]; back: () => 
       </div>
 
       <div className="flex-1 overflow-y-auto noscroll px-3 py-3 space-y-2">
+        {!online && !isGlobal && (
+          <div className="pixel-corners-sm bg-panel2 border-2 border-line p-2.5 font-body text-base text-dust text-center leading-snug">
+            Friend abhi <b className="text-paper">offline</b> hai. Chat saved hai — wo online aate hi yahan message bhej sakte ho.
+          </div>
+        )}
         {msgs.length === 0 && <div className="text-center font-body text-lg text-dust py-10">Empty room. Send the first message.</div>}
         {msgs.map((m) => (
           <Bubble key={m.id} m={m} isGlobal={isGlobal} peer={peers.find((x) => x.id === m.from)} />
         ))}
         {typing && <div className="font-mono text-[8px] text-dust blink">TYPING…</div>}
         <div ref={end} />
-      </div>
-
-      <div className="flex gap-1.5 px-3 pt-2 overflow-x-auto noscroll shrink-0">
-        {["LET'S GO!", "KITNE REPS?", "DUEL?", "GG!"].map((q) => (
-          <button key={q} onClick={() => send(q)} className="shrink-0 px-btn font-mono text-[7.5px] border-2 border-line rounded-none px-2.5 py-1.5 text-dust hover:text-accent hover:border-accent">
-            {q}
-          </button>
-        ))}
       </div>
 
       <form
@@ -498,20 +609,32 @@ function Room({ id, peers, back }: { id: string; peers: PeerInfo[]; back: () => 
         className="flex gap-2 p-3 shrink-0"
       >
         <input ref={file} type="file" accept="image/*" hidden onChange={(e) => sendPhoto(e.target.files?.[0])} />
-        <button type="button" onClick={() => file.current?.click()} className="px-btn pixel-corners-sm bg-panel2 border-2 border-line2 px-3 text-dust hover:text-accent shrink-0" aria-label="Send photo">
+        <button
+          type="button"
+          disabled={!online}
+          onClick={() => file.current?.click()}
+          className="px-btn pixel-corners-sm bg-panel2 border-2 border-line2 px-3 text-dust hover:text-accent shrink-0 disabled:opacity-40"
+          aria-label="Send photo"
+        >
           <ImageIcon className="w-4 h-4" />
         </button>
         <input
           value={text}
+          disabled={!online}
           onChange={(e) => {
             setText(e.target.value);
             setTyping(true);
             window.setTimeout(() => setTyping(false), 1200);
           }}
-          placeholder="Message…"
-          className="pixel-corners-sm flex-1 bg-panel2 border-2 border-line2 px-3 py-2.5 font-body text-lg text-paper placeholder:text-dust/60 caret-accent focus:border-accent min-w-0"
+          placeholder={online ? "Message…" : "Friend offline hai…"}
+          className="pixel-corners-sm flex-1 bg-panel2 border-2 border-line2 px-3 py-2.5 font-body text-lg text-paper placeholder:text-dust/60 caret-accent focus:border-accent min-w-0 disabled:opacity-50"
         />
-        <button type="submit" disabled={!text.trim()} className="px-btn pixel-corners-sm bg-accent text-onaccent px-3.5 grid place-items-center shrink-0 disabled:opacity-40" aria-label="Send">
+        <button
+          type="submit"
+          disabled={!online || !text.trim()}
+          className="px-btn pixel-corners-sm bg-accent text-onaccent px-3.5 grid place-items-center shrink-0 disabled:opacity-40"
+          aria-label="Send"
+        >
           <Send className="w-4 h-4" />
         </button>
       </form>

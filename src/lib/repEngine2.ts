@@ -138,17 +138,15 @@ class LandmarkSmoother {
 // ---------- thresholds (research consensus: IO Motion / Condados / Venuu) ----------
 const THR = {
   pushup: {
-    // ext=145 on the *smoothed* signal (literature uses 150-160 raw): landmark
-    // filtering brings a full-lockout peak down by ~5-8°, measured on the
-    // synthetic athlete (raw peak 157° -> smoothed ~150°). The 95->145
-    // hysteresis gap stays far wider than landmark jitter.
-    angle: { flex: 95, ext: 145, minRom: 40, minExc: 25 },
+    // Real-phone tuning: MediaPipe lite + smoothing + 20 Hz sampling pe
+    // lockout peak ~135-145° tak aa jata hai. Ext=132, flex=102 — full reps
+    // count hote hain, shallow (half) reps flex tak nahi pahunchte.
+    angle: { flex: 102, ext: 132, minRom: 32, minExc: 18 },
     distance: { flex: 0.62, ext: 0.85, minRom: 0.25, minExc: 0.12 },
   },
   squat: {
-    // flex=105 (smoothing parallel squat ko ~100-105 tak la deti hai;
-    // 100 wala threshold aksar borderline miss karta tha)
-    angle: { flex: 105, ext: 160, minRom: 40, minExc: 25 },
+    // Standing lockout real world me 150-170°; parallel bottom ~70-110°.
+    angle: { flex: 112, ext: 148, minRom: 35, minExc: 20 },
     distance: { flex: 0.62, ext: 0.85, minRom: 0.25, minExc: 0.12 },
   },
 } as const;
@@ -158,9 +156,8 @@ interface Chain {
   angle: number;
   body: number | null;
   tilt: number | null;
-  segLen: number;
-  refY: number;
   ok: boolean;
+  weight: number;
 }
 
 export class RepEngine2 {
@@ -178,10 +175,7 @@ export class RepEngine2 {
   private extConfirm = 0;
   private midConfirm = 0;
   private missing = 0;
-  private tiltBad = 0;
-  private refLen = 0.2;
-  private refMinY = Infinity;
-  private refMaxY = -Infinity;
+  private lastSig = 0;
 
   constructor(kind: Kind, opts?: { mode?: Engine2Mode }) {
     this.kind = kind;
@@ -217,10 +211,8 @@ export class RepEngine2 {
     this.flexConfirm = 0;
     this.extConfirm = 0;
     this.missing = 0;
-    this.tiltBad = 0;
     this.midConfirm = 0;
-    this.refMinY = Infinity;
-    this.refMaxY = -Infinity;
+    this.lastSig = 0;
   }
 
   setMode(mode: Engine2Mode) {
@@ -284,21 +276,17 @@ export class RepEngine2 {
             : ang;
         const body = vis(hip) >= 0.3 && vis(foot) >= 0.3 ? angle3D(sh, hip, foot, useZ) : null;
         const tilt = vis(hip) >= 0.3 ? tiltFromHorizontal(sh, hip, useZ) : null;
-        return { sig, angle: ang, body, tilt, segLen: dist3(sh, el, useZ) + dist3(el, wr, useZ), refY: sh.y, ok };
+        const weight = Math.max(0.01, Math.min(vis(sh), vis(el), vis(wr)));
+        return { sig, angle: ang, body, tilt, ok, weight };
       }
-      const ok = Math.min(vis(hip), vis(kn), vis(sqAnkle)) >= 0.35;
+      // Ankle visibility real front/oblique views me kam hoti hai; 0.2 tak
+      // accept karo aur foot-index fallback pehle se hai.
+      const ok = Math.min(vis(hip), vis(kn), vis(sqAnkle)) >= 0.2 && Math.max(vis(hip), vis(kn)) >= 0.35;
       const ang = angle3D(hip, kn, sqAnkle, useZ);
-      const body = vis(sh) >= 0.3 ? angle3D(sh, hip, kn, useZ) : null;
-      const tilt = vis(sh) >= 0.3 ? tiltFromVertical(sh, hip, useZ) : null;
-      return {
-        sig: ang,
-        angle: ang,
-        body,
-        tilt,
-        segLen: dist3(hip, kn, useZ),
-        refY: hip.y,
-        ok,
-      };
+      const body = vis(sh) >= 0.2 ? angle3D(sh, hip, kn, useZ) : null;
+      const tilt = vis(sh) >= 0.2 ? tiltFromVertical(sh, hip, useZ) : null;
+      const weight = Math.max(0.01, Math.min(vis(hip), vis(kn), vis(sqAnkle)));
+      return { sig: ang, angle: ang, body, tilt, ok, weight };
     };
 
     const cand = [chain(IDX.L), chain(IDX.R)].filter((c) => c.ok);
@@ -321,44 +309,36 @@ export class RepEngine2 {
     }
     this.missing = 0;
 
-    const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-    const sig = avg(cand.map((c) => c.sig));
-    const displayAngle = avg(cand.map((c) => c.angle));
-    const segLen = avg(cand.map((c) => c.segLen));
-    const refY = avg(cand.map((c) => c.refY));
-    const bodies = cand.map((c) => c.body).filter((v): v is number => v != null);
-    const tilts = cand.map((c) => c.tilt).filter((v): v is number => v != null);
-    const body = bodies.length ? avg(bodies) : null;
-    const tilt = tilts.length ? avg(tilts) : null;
+    const wavg = (xs: number[], ws: number[]) => {
+      const total = ws.reduce((a, b) => a + b, 0) || 1;
+      return xs.reduce((a, x, i) => a + x * ws[i], 0) / total;
+    };
+    const weights = cand.map((c) => c.weight);
+    const sig = wavg(cand.map((c) => c.sig), weights);
+    const displayAngle = wavg(cand.map((c) => c.angle), weights);
+    const bodyPairs = cand.filter((c) => c.body != null);
+    const tiltPairs = cand.filter((c) => c.tilt != null);
+    const body = bodyPairs.length ? wavg(bodyPairs.map((c) => c.body as number), bodyPairs.map((c) => c.weight)) : null;
+    const tilt = tiltPairs.length ? wavg(tiltPairs.map((c) => c.tilt as number), tiltPairs.map((c) => c.weight)) : null;
+    const prevSig = this.lastSig;
+    this.lastSig = sig;
 
     st.angle = Math.round(displayAngle);
     if (body != null) st.bodyLine = Math.round(body);
 
-    // per-frame form: null = not measurable this frame (never latches a rep bad)
-    // squat me bottom par torso 35-55deg aage jhukna normal hai —
-    // pehle 50deg wali seema acche reps ko bhi "bad form" gin leti thi
+    // MediaPipe world landmarks hip-center origin par hote hain, isliye
+    // shoulder/hip ka absolute y body ke upar-neeche move karne se nahi
+    // badalta. Pehle "drop" gate isi par tha aur har real rep reject kar
+    // deta tha ("body didn't move"). Ab ROM + tempo + form hi gate hain.
+    // Presence: chain visible hai to counting allowed — camera angle/tilt
+    // par phase ko block nahi karte (phone neeche/upar se bhi kaam kare).
+    st.inPosition = true;
     const formOkFrame: boolean | null =
       body == null ? null : isPush ? body >= 148 : tilt != null && tilt < 65;
-    if (formOkFrame != null) st.formOk = formOkFrame;
-
-    const inPos = tilt != null && tilt < 55;
-    st.inPosition = inPos;
-
-    // sustained bad tilt exits the set; single noisy frames do not
-    const tiltExitBad = tilt != null && (isPush ? tilt >= 65 : tilt >= 80);
-    this.tiltBad = tiltExitBad ? this.tiltBad + 1 : 0;
-    const tiltExitFrames = isPush ? 10 : 15;
-    if (this.tiltBad > tiltExitFrames && st.phase !== "down") {
-      st.phase = "idle";
-      this.repStart = 0;
-      this.flexConfirm = 0;
-      this.extConfirm = 0;
-    }
+    st.formOk = formOkFrame ?? true;
 
     const trackRep = () => {
       if (sig < this.minSig) this.minSig = sig;
-      if (refY < this.refMinY) this.refMinY = refY;
-      if (refY > this.refMaxY) this.refMaxY = refY;
       if (formOkFrame != null) {
         this.formFrames++;
         if (!formOkFrame) this.formBad++;
@@ -370,36 +350,25 @@ export class RepEngine2 {
       this.flexConfirm = 0;
       this.extConfirm = 0;
       this.midConfirm = 0;
-      if (inPos && sig >= thr.ext) {
+      if (sig >= thr.ext) {
         st.phase = "up";
         this.maxSig = sig;
         this.minSig = sig;
-        this.refLen = segLen || 0.2;
-        this.refMinY = refY;
-        this.refMaxY = refY;
         st.feedback = isPush ? "Locked in — go down" : "Ready — squat down";
       } else {
-        st.feedback = !inPos
-          ? isPush
-            ? "Get into plank position (body horizontal)"
-            : "Stand tall, full body in frame"
-          : isPush
-            ? "Extend arms fully to start"
-            : "Stand up straight to start";
+        st.feedback = isPush ? "Extend arms fully to start" : "Stand up straight to start";
       }
       return { ...st };
     }
 
     if (st.phase === "up") {
       if (sig > this.maxSig) this.maxSig = sig;
-      const descendAt = thr.ext - (sigKind === "distance" ? 0.08 : 15);
+      const descendAt = thr.ext - (sigKind === "distance" ? 0.04 : 8);
       if (this.repStart === 0 && sig < descendAt) {
         this.repStart = t;
         this.minSig = sig;
         this.formBad = 0;
         this.formFrames = 0;
-        this.refMinY = refY;
-        this.refMaxY = refY;
       }
       if (this.repStart) trackRep();
 
@@ -407,7 +376,7 @@ export class RepEngine2 {
       if (this.flexConfirm >= 2) {
         st.phase = "down";
         this.flexedAt = t;
-        st.feedback = "Good depth — push up";
+        st.feedback = isPush ? "Good depth — push up" : "Depth reached — drive up";
         return { ...st };
       }
 
@@ -418,16 +387,14 @@ export class RepEngine2 {
         this.minSig = sig;
         this.formBad = 0;
         this.formFrames = 0;
-        this.refMinY = refY;
-        this.refMaxY = refY;
         this.flexConfirm = 0;
         return { ...st };
       }
 
       st.feedback = !this.repStart
-        ? st.formOk
+        ? isPush
           ? "Locked in — go down"
-          : "Straighten your body line"
+          : "Ready — squat down"
         : formOkFrame === false
           ? isPush
             ? "Hips sagging / piking!"
@@ -448,16 +415,16 @@ export class RepEngine2 {
     const midBand = thr.ext - (sigKind === "distance" ? 0.1 : 20);
     this.extConfirm = sig >= thr.ext ? this.extConfirm + 1 : 0;
     this.midConfirm = sig >= midBand ? this.midConfirm + 1 : 0;
-    if (this.extConfirm >= 2 || this.midConfirm >= 2) {
+    const fastLockout = this.midConfirm >= 1 && sig > prevSig + 1.5;
+    if (this.extConfirm >= 1 || this.midConfirm >= 2 || fastLockout) {
       const dur = t - (this.repStart || this.flexedAt);
       const rom = this.maxSig - this.minSig;
-      const drop = (this.refMaxY - this.refMinY) / (this.refLen || 0.2);
       const badRatio = this.formFrames ? this.formBad / this.formFrames : 0;
-      if (dur < 550) this.reject("too fast / bouncing", t);
+      const minDur = isPush ? 180 : 200;
+      if (dur < minDur) this.reject("too fast / bouncing", t);
       else if (dur > 8000) this.reject("paused too long", t);
       else if (rom < thr.minRom) this.reject("shallow rep", t);
-      else if (drop < 0.08) this.reject("body didn't move (arm-only)", t);
-      else if (badRatio > 0.4)
+      else if (badRatio > 0.45)
         this.reject(isPush ? "body line broke (hips)" : "chest collapsed", t);
       else this.accept(t);
 
@@ -470,9 +437,6 @@ export class RepEngine2 {
       this.flexConfirm = 0;
       this.formBad = 0;
       this.formFrames = 0;
-      this.refMinY = refY;
-      this.refMaxY = refY;
-      this.refLen = segLen || this.refLen;
       return { ...st };
     }
 

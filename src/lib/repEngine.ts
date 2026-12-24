@@ -31,20 +31,20 @@ const IDX = {
 };
 
 export function angle(a: LM, b: LM, c: LM) {
-  const ab = { x: a.x - b.x, y: a.y - b.y };
-  const cb = { x: c.x - b.x, y: c.y - b.y };
-  const dot = ab.x * cb.x + ab.y * cb.y;
-  const m = Math.hypot(ab.x, ab.y) * Math.hypot(cb.x, cb.y) || 1;
+  const ab = { x: a.x - b.x, y: a.y - b.y, z: (a.z ?? 0) - (b.z ?? 0) };
+  const cb = { x: c.x - b.x, y: c.y - b.y, z: (c.z ?? 0) - (b.z ?? 0) };
+  const dot = ab.x * cb.x + ab.y * cb.y + ab.z * cb.z;
+  const m = Math.hypot(ab.x, ab.y, ab.z) * Math.hypot(cb.x, cb.y, cb.z) || 1;
   return (Math.acos(Math.max(-1, Math.min(1, dot / m))) * 180) / Math.PI;
 }
-const dist = (a: LM, b: LM) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a: LM, b: LM) => Math.hypot(a.x - b.x, a.y - b.y, (a.z ?? 0) - (b.z ?? 0));
 const vis = (p?: LM) => p?.visibility ?? 1;
 
 export const CONFIG = {
-  pushup: { up: 150, down: 95, minBody: 150, maxTorsoTilt: 50, minDrop: 0.12, minRepMs: 550, maxRepMs: 8000 },
-  squat: { up: 160, down: 100, minDrop: 0.25, minRepMs: 650, maxRepMs: 8000 },
+  pushup: { up: 140, down: 95, minBody: 150, maxTorsoTilt: 50, minDrop: 0.12, minRepMs: 180, maxRepMs: 8000 },
+  squat: { up: 150, down: 100, minDrop: 0.25, minRepMs: 200, maxRepMs: 8000 },
   minVis: 0.5,
-  ema: 0.45,
+  ema: 0.65,
 };
 
 export class RepEngine {
@@ -117,7 +117,7 @@ export class RepEngine {
     if (keys.some((p) => vis(p) < CONFIG.minVis)) {
       st.inPosition = false;
       st.formOk = false;
-      st.feedback = "Key joints hidden — turn sideways to the camera";
+      st.feedback = "Key joints hidden — adjust the camera angle";
       return { ...st };
     }
 
@@ -136,7 +136,7 @@ export class RepEngine {
     const a = this.smooth(angle(sh, el, wr));
     const body = angle(sh, hip, foot);
     // torso tilt from horizontal (0 = flat plank, 90 = standing)
-    const tilt = (Math.abs(Math.atan2(hip.y - sh.y, hip.x - sh.x)) * 180) / Math.PI;
+    const tilt = (Math.atan2(Math.abs(hip.y - sh.y), Math.hypot(hip.x - sh.x, (hip.z ?? 0) - (sh.z ?? 0))) * 180) / Math.PI;
     const torsoTilt = Math.min(tilt, 180 - tilt);
     st.angle = a;
     st.bodyLine = body;

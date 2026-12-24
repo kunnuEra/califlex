@@ -5,6 +5,7 @@ import { useStore } from "../store";
 import { cn } from "../utils/cn";
 import { buzz } from "../lib/audio";
 import { notify } from "../lib/notify";
+import { isNativeRunTracker, runNative, type RunStatus } from "../lib/runNative";
 
 /* ===========================================================================
    RUN / STEPS TRACKER
@@ -30,6 +31,34 @@ interface Pt {
   lon: number;
 }
 
+const NATIVE_SYNC_KEY = "califlex.runNativeSteps";
+
+function loadNativeSynced() {
+  try {
+    return Number(localStorage.getItem(NATIVE_SYNC_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveNativeSynced(n: number) {
+  try {
+    if (n > 0) localStorage.setItem(NATIVE_SYNC_KEY, String(n));
+    else localStorage.removeItem(NATIVE_SYNC_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+function parseNativePath(raw: string) {
+  const pts: Pt[] = [];
+  raw.split(";").forEach((seg) => {
+    const [la, lo] = seg.split(",").map(Number);
+    if (Number.isFinite(la) && Number.isFinite(lo)) pts.push({ lat: la, lon: lo });
+  });
+  return pts;
+}
+
 export default function RunTracker() {
   const { addSession, bump, clearLive, s } = useStore();
   const [running, setRunning] = useState(false);
@@ -41,6 +70,15 @@ export default function RunTracker() {
   const [gpsOn, setGpsOn] = useState(false);
   const [wakeOn, setWakeOn] = useState(false);
   const [bgLost, setBgLost] = useState(false);
+  const [nativeHasCounter, setNativeHasCounter] = useState(true);
+  const [preciseLoc, setPreciseLoc] = useState(true);
+  const native = useRef(isNativeRunTracker()).current;
+  const nativeSteps = useRef(loadNativeSynced());
+  const nativeWasRunning = useRef(false);
+  const nativeStartAt = useRef(0);
+  const nativePauseAt = useRef(0);
+  const nativeResumeAt = useRef(0);
+  const nativePathCount = useRef(-1);
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const st = useRef({
@@ -49,6 +87,7 @@ export default function RunTracker() {
     last: 0,
     above: false,
     lastPos: null as Pt | null,
+    lastPosAt: 0,
     watch: 0,
     path: [] as Pt[],
     t0: 0,
@@ -104,77 +143,180 @@ export default function RunTracker() {
   useEffect(() => {
     if (!running) return;
     const id = window.setInterval(() => {
-      const el = Math.floor((Date.now() - st.current.t0) / 1000);
-      setSec(el);
+      if (!native) {
+        const el = Math.floor((Date.now() - st.current.t0) / 1000);
+        setSec(el);
+      }
       drawPath();
     }, 500);
     return () => window.clearInterval(id);
-  }, [running, drawPath]);
+  }, [running, drawPath, native]);
+
+  const applyNative = useCallback(
+    (s: RunStatus) => {
+      const now = Date.now();
+      if (!s.running) {
+        if (nativeWasRunning.current && now - nativeStartAt.current > 3000) {
+          nativeWasRunning.current = false;
+          nativeSteps.current = 0;
+          saveNativeSynced(0);
+          setRunning(false);
+        }
+        return;
+      }
+      nativeWasRunning.current = true;
+      nativeStartAt.current = 0;
+      if (s.paused) {
+        nativePauseAt.current = 0;
+        if (nativeResumeAt.current && now - nativeResumeAt.current < 2000) return;
+        nativeResumeAt.current = 0;
+      } else {
+        nativeResumeAt.current = 0;
+        if (nativePauseAt.current && now - nativePauseAt.current < 2000) return;
+        nativePauseAt.current = 0;
+      }
+      if (s.steps < nativeSteps.current) nativeSteps.current = 0;
+      setSteps(s.steps);
+      setSec(s.elapsedSec);
+      setRunning(!s.paused);
+      setNativeHasCounter(s.hasStepCounter);
+      setPreciseLoc(s.locationPrecise !== false);
+      setKm(s.distanceKm || 0);
+      setSuspicious(s.suspicious || 0);
+      setGpsOn(s.hasLocation);
+      if (s.steps > nativeSteps.current) {
+        const add = s.steps - nativeSteps.current;
+        nativeSteps.current = s.steps;
+        saveNativeSynced(s.steps);
+        bump("steps", add);
+      }
+    },
+    [bump],
+  );
+
+  useEffect(() => {
+    if (!native) return;
+    let cancelled = false;
+    const sync = async () => {
+      try {
+        const s = await runNative.getStatus();
+        if (cancelled) return;
+        applyNative(s);
+        if (s.running && s.pathCount !== nativePathCount.current) {
+          nativePathCount.current = s.pathCount;
+          try {
+            const p = await runNative.getPath();
+            if (!cancelled) {
+              st.current.path = parseNativePath(p.path || "");
+              drawPath();
+            }
+          } catch {
+            /* path optional */
+          }
+        }
+      } catch {
+        /* plugin unavailable */
+      }
+    };
+    void sync();
+    const id = window.setInterval(sync, 700);
+    const onVis = () => {
+      if (!document.hidden) void sync();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [native, applyNative, drawPath]);
 
   /* ---- motion + gps ---- */
   useEffect(() => {
     if (!running) return;
-    const onMotion = (e: DeviceMotionEvent) => {
-      const a = e.accelerationIncludingGravity;
-      if (!a || a.x == null) return;
-      const m = Math.hypot(a.x, a.y ?? 0, a.z ?? 0);
-      const o = st.current;
-      o.lp = o.lp * 0.8 + m * 0.2;
-      o.avg = o.avg * 0.98 + o.lp * 0.02;
-      const thr = o.avg + 1.2;
-      const now = performance.now();
-      if (!o.above && o.lp > thr) {
-        o.above = true;
-        if (now - o.last > 250) {
-          if (o.lp > o.avg + 12) setSuspicious((x) => x + 1);
-          else {
-            setSteps((x) => x + 1);
-            bump("steps", 1); // live profile update
-            if (s.settings.haptics) buzz(12);
-          }
-          o.last = now;
-        }
-      } else if (o.above && o.lp < o.avg) o.above = false;
-    };
-    window.addEventListener("devicemotion", onMotion);
+    const onMotion = native
+      ? null
+      : (e: DeviceMotionEvent) => {
+          const a = e.accelerationIncludingGravity;
+          if (!a || a.x == null) return;
+          const m = Math.hypot(a.x, a.y ?? 0, a.z ?? 0);
+          const o = st.current;
+          o.lp = o.lp * 0.8 + m * 0.2;
+          o.avg = o.avg * 0.98 + o.lp * 0.02;
+          const thr = o.avg + 1.2;
+          const now = performance.now();
+          if (!o.above && o.lp > thr) {
+            o.above = true;
+            if (now - o.last > 250) {
+              if (o.lp > o.avg + 12) setSuspicious((x) => x + 1);
+              else {
+                setSteps((x) => x + 1);
+                bump("steps", 1); // live profile update
+                if (s.settings.haptics) buzz(12);
+              }
+              o.last = now;
+            }
+          } else if (o.above && o.lp < o.avg) o.above = false;
+        };
+    if (onMotion) window.addEventListener("devicemotion", onMotion);
 
-    if ("geolocation" in navigator) {
+    if (!native && "geolocation" in navigator) {
       o_watch();
     }
     function o_watch() {
       st.current.watch = navigator.geolocation.watchPosition(
         (p) => {
-          if (p.coords.accuracy > 30) return;
+          const acc = p.coords.accuracy ?? 999;
+          if (!Number.isFinite(acc) || acc > 60) return;
           setGpsOn(true);
           setBgLost(false);
           const o = st.current;
           const cur = { lat: p.coords.latitude, lon: p.coords.longitude };
-          if (o.lastPos) {
-            const d = haversine(o.lastPos, cur);
-            const speed = p.coords.speed ?? 0;
-            if (speed > 12) setSuspicious((x) => x + 1);
-            else if (d > 0.003) setKm((k) => k + d);
+          const at = p.timestamp || Date.now();
+          if (!o.lastPos) {
+            o.lastPos = cur;
+            o.lastPosAt = at;
+            o.path.push(cur);
+            return;
           }
-          o.lastPos = cur;
-          // path thin karo (har point nahi)
-          const path = o.path;
-          if (!path.length || haversine(path[path.length - 1], cur) > 0.004) {
-            path.push(cur);
-            if (path.length > 800) path.splice(0, path.length - 800);
+          const d = haversine(o.lastPos, cur);
+          const rawDt = (at - (o.lastPosAt || at - 1000)) / 1000;
+          if (rawDt > 30) {
+            o.lastPos = cur;
+            o.lastPosAt = at;
+            return;
+          }
+          const dt = Math.max(1, rawDt);
+          const spd = typeof p.coords.speed === "number" && Number.isFinite(p.coords.speed) ? p.coords.speed : (d * 1000) / dt;
+          const minMoveKm = Math.max(0.003, Math.min(0.015, acc * 0.0006));
+          if (d >= minMoveKm) {
+            if (spd > 12 || (d * 1000) / dt > 12) {
+              setSuspicious((x) => x + 1);
+            } else {
+              setKm((k) => k + d);
+              // path thin karo (har point nahi)
+              const path = o.path;
+              if (!path.length || haversine(path[path.length - 1], cur) > 0.004) {
+                path.push(cur);
+                if (path.length > 800) path.splice(0, path.length - 800);
+              }
+            }
+            o.lastPos = cur;
+            o.lastPosAt = at;
           }
         },
         () => {
           setGpsOn(false);
-          setMsg("GPS NOT FOUND — steps will still be counted");
+          if (!native) setMsg("GPS NOT FOUND — allow location permission; steps will still be counted");
         },
-        { enableHighAccuracy: true, maximumAge: 1000 },
+        { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 },
       );
     }
     return () => {
-      window.removeEventListener("devicemotion", onMotion);
+      if (onMotion) window.removeEventListener("devicemotion", onMotion);
       navigator.geolocation?.clearWatch(st.current.watch);
     };
-  }, [running, bump, s.settings.haptics]);
+  }, [running, bump, s.settings.haptics, native]);
 
   /* ---- wake lock ---- */
   const toggleWake = async () => {
@@ -197,6 +339,7 @@ export default function RunTracker() {
 
   /* ---- background best-effort: resume par sync ---- */
   useEffect(() => {
+    if (native) return;
     const onVis = () => {
       if (!running) return;
       if (document.hidden) {
@@ -212,12 +355,54 @@ export default function RunTracker() {
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
-  }, [running]);
+  }, [running, native]);
 
   useEffect(() => () => void st.current.wake?.release(), []);
 
   const start = async () => {
     setMsg("");
+    if (native) {
+      try {
+        const fresh = sec === 0;
+        if (fresh) {
+          try {
+            const cur = await runNative.getStatus();
+            if (cur.running) {
+              applyNative(cur);
+              return;
+            }
+          } catch {
+            /* continue with start */
+          }
+        }
+        if (fresh) {
+          nativeSteps.current = 0;
+          nativePathCount.current = -1;
+          saveNativeSynced(0);
+          setSteps(0);
+          setKm(0);
+          setSuspicious(0);
+          setGpsOn(false);
+          st.current.path = [];
+          st.current.lastPos = null;
+          st.current.lastPosAt = 0;
+        }
+        nativeStartAt.current = Date.now();
+        nativePauseAt.current = 0;
+        nativeResumeAt.current = fresh ? 0 : Date.now();
+        await runNative.start(fresh);
+        nativeWasRunning.current = true;
+        setRunning(true);
+      } catch (e) {
+        const m = e instanceof Error ? e.message : String(e);
+        setMsg(
+          m.toLowerCase().includes("permission")
+            ? "PERMISSION DENIED — allow notifications, physical activity and precise location"
+            : `BACKGROUND TRACKING START FAILED: ${m}`,
+        );
+      }
+      return;
+    }
     const DM = DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> };
     if (typeof DM?.requestPermission === "function") {
       try {
@@ -228,12 +413,25 @@ export default function RunTracker() {
       }
     }
     if (!("ondevicemotion" in window)) setMsg("NO MOTION SENSOR ON THIS DEVICE — can't test on desktop");
-    if (sec === 0) st.current.t0 = Date.now();
-    else st.current.t0 = Date.now() - sec * 1000;
+    if (sec === 0) {
+      st.current.t0 = Date.now();
+      st.current.path = [];
+      st.current.lastPos = null;
+      st.current.lastPosAt = 0;
+    } else st.current.t0 = Date.now() - sec * 1000;
     setRunning(true);
   };
 
-  const pause = () => setRunning(false);
+  const pause = () => {
+    st.current.lastPos = null;
+    st.current.lastPosAt = 0;
+    if (native) {
+      nativePauseAt.current = Date.now();
+      nativeResumeAt.current = 0;
+      void runNative.pause().catch(() => {});
+    }
+    setRunning(false);
+  };
 
   const pace = km > 0.05 ? sec / 60 / km : 0;
   const spd = sec > 0 ? km / (sec / 3600) : 0;
@@ -246,14 +444,28 @@ export default function RunTracker() {
   const save = () => {
     if (steps === 0) return;
     addSession({ type: "run", reps: steps, rejected: suspicious, durationSec: sec, distanceKm: +km.toFixed(2), src: "ai" });
-    notify("Run saved", `${steps} steps · ${km.toFixed(2)} km · ≈${Math.round(kcal)} kcal`, { kind: "step" });
+    notify("Run saved", `${steps} steps A� ${km.toFixed(2)} km A� �%^${Math.round(kcal)} kcal`, { kind: "step" });
+    if (native) {
+      nativeWasRunning.current = false;
+      nativeStartAt.current = 0;
+      nativePauseAt.current = 0;
+      nativeResumeAt.current = 0;
+      nativeSteps.current = 0;
+      nativePathCount.current = -1;
+      saveNativeSynced(0);
+      void runNative.stop().catch(() => {});
+    }
     setRunning(false);
+    setGpsOn(false);
     clearLive();
     setSteps(0);
     setKm(0);
     setSec(0);
     setSuspicious(0);
+    setBgLost(false);
     st.current.path = [];
+    st.current.lastPos = null;
+    st.current.lastPosAt = 0;
     st.current.t0 = 0;
     setMsg("RUN SAVE HO GAYA");
   };
@@ -266,6 +478,9 @@ export default function RunTracker() {
           <div className="flex items-center gap-2 font-mono text-[8px] tracking-widest text-dust">
             <span className={cn("w-2 h-2", running ? "bg-accent blink" : "bg-line")} />
             {running ? (gpsOn ? "TRACKING · GPS LIVE" : "TRACKING · STEPS ONLY") : "READY"}
+            {native && (running || sec > 0) && (
+              <span className="ml-auto flex items-center gap-1 text-mint">{nativeHasCounter ? "BG STEP COUNTER" : "BG ACCEL FALLBACK"}</span>
+            )}
             {wakeOn && <span className="ml-auto flex items-center gap-1 text-accent"><Sun className="w-3 h-3" /> SCREEN ON</span>}
           </div>
 
@@ -304,6 +519,11 @@ export default function RunTracker() {
             </div>
           )}
           {bgLost && <div className="mt-3 font-body text-base text-blood">WARNING: the sensor was throttled in the background — the count may be incomplete.</div>}
+          {native && running && !preciseLoc && (
+            <div className="mt-3 font-body text-base text-blood">
+              Approximate location permission mila hai — real km ke liye Settings me CaliFlex ki location ko "Precise" karo.
+            </div>
+          )}
         </div>
       </div>
 
@@ -330,11 +550,25 @@ export default function RunTracker() {
           variant="soft"
           full
           onClick={() => {
+            if (native) {
+              nativeWasRunning.current = false;
+              nativeStartAt.current = 0;
+              nativePauseAt.current = 0;
+              nativeResumeAt.current = 0;
+              nativeSteps.current = 0;
+              nativePathCount.current = -1;
+              saveNativeSynced(0);
+              void runNative.stop().catch(() => {});
+            }
             setSteps(0);
             setKm(0);
             setSec(0);
             setSuspicious(0);
+            setGpsOn(false);
+            setBgLost(false);
             st.current.path = [];
+            st.current.lastPos = null;
+            st.current.lastPosAt = 0;
             st.current.t0 = 0;
             setRunning(false);
             clearLive();
@@ -349,10 +583,17 @@ export default function RunTracker() {
       <div className="mt-4 pixel-corners bg-panel border-2 border-line p-3">
         <div className="flex items-start gap-2 font-body text-base text-dust leading-snug">
           <Smartphone className="w-4 h-4 text-accent shrink-0 mt-0.5" />
-          <span>
-            <b className="text-paper">Screen off / app background:</b> browsers throttle JavaScript in the background, so counting slows down there — that's a browser limitation, not a bug.
-            Keeping "SCREEN ON" active prevents the phone from sleeping so the count stays accurate. Full background tracking requires an Android app (Capacitor) — that's a separate task. Calories is an estimate assuming 70 kg body weight (weight setting abhi profile me nahi hai) — GPS distance ho to distance-based, warna steps-based.
-          </span>
+          {native ? (
+            <span>
+              <b className="text-paper">Background tracking ON:</b> Android foreground service hardware step counter (ya accelerometer fallback) se steps count karta hai aur GPS se real distance nikalta hai; notification me live steps + km + time dikhata hai.
+              Screen off / app background par bhi steps aur distance dono chalu rehte hain. Notification + Physical activity + precise Location permission allow karna zaroori hai. Calories is an estimate assuming 70 kg body weight.
+            </span>
+          ) : (
+            <span>
+              <b className="text-paper">Screen off / app background:</b> browsers throttle JavaScript in the background, so counting slows down there - that's a browser limitation, not a bug.
+              Keeping "SCREEN ON" active prevents the phone from sleeping so the count stays accurate. Full background tracking is available in the Android app. Calories is an estimate assuming 70 kg body weight (weight setting abhi profile me nahi hai) - GPS distance ho to distance-based, warna steps-based.
+            </span>
+          )}
         </div>
       </div>
     </div>
