@@ -1,7 +1,7 @@
 {
   "name": "califlex",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "CaliFlex - AI Rep Arena. Open-source, AI-verified push-up, squat and step counter with anti-cheat rep engine, challenges, ranks and direct P2P chat. On-device pose AI, no accounts, no servers.",
   "type": "module",
   "engines": {

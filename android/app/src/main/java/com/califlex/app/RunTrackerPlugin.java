@@ -61,18 +61,9 @@ public class RunTrackerPlugin extends Plugin {
 
     @PermissionCallback
     private void permissionsCallback(PluginCall call) {
-        if (!hasLocation()) {
-            call.reject("Location permission is required for real distance tracking");
-            return;
-        }
-        if (Build.VERSION.SDK_INT >= 29 && getPermissionState("activity") != PermissionState.GRANTED) {
-            call.reject("ACTIVITY_RECOGNITION permission is required for step counting");
-            return;
-        }
-        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
-            call.reject("Notification permission is required for the live step notification");
-            return;
-        }
+        // Location, notifications and the hardware step counter are optional
+        // enhancements.  Start tracking anyway and let the service use GPS
+        // where available and accelerometer-based counting as a fallback.
         startService(call);
     }
 
