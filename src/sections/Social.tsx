@@ -2,7 +2,19 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Hash, Image as ImageIcon, QrCode, ScanLine, Send, Trash2, UserPlus, Wifi, WifiOff, X } from "lucide-react";
 import { Avatar, Btn, Label, Seg, ago, clock } from "../components/ui";
 import { makeThemedQr } from "../lib/qr";
-import { net, deviceId, relayStats, savedRoomCode, clearSavedRoomCode, type PeerInfo, type Wire } from "../lib/p2p";
+import {
+  net,
+  deviceId,
+  relayStats,
+  savedRoomCode,
+  clearSavedRoomCode,
+  groupRoomId,
+  isGroupRoomId,
+  loadTurnConfig,
+  saveTurnConfig,
+  type PeerInfo,
+  type Wire,
+} from "../lib/p2p";
 import { randomPairCode } from "../lib/relay";
 import { useStore, xpOf, uid, type ChatMsg } from "../store";
 import { cn } from "../utils/cn";
@@ -50,7 +62,7 @@ function Chats() {
 
   /* ---- network wiring (ek hi baar) ---- */
   useEffect(() => {
-    net.setHandlers({
+    const unsubscribe = net.setHandlers({
       onStatus: (st, d) => {
         setStatus(st);
         setStatusDetail(d ?? "");
@@ -90,7 +102,7 @@ function Chats() {
         const cur = sRef.current;
         // Trystero peerId hi sender ka id hai
         const fromId = from || (Object.keys(cur.peers).find((id) => id !== deviceId) ?? "peer");
-        const room2 = w.to === "global" ? "global" : fromId;
+        const room2 = w.to === "global" || isGroupRoomId(w.to) ? w.to : fromId;
         (async () => {
           let imgId: string | undefined;
           if (w.img) {
@@ -121,17 +133,25 @@ function Chats() {
     }
     const t = window.setInterval(sendHello, 4000);
     sendHello();
-    return () => window.clearInterval(t);
+    return () => {
+      window.clearInterval(t);
+      unsubscribe();
+    };
   }, [set]);
 
   if (room) return <Room id={room} peers={peers} back={() => setRoom(null)} />;
 
   const onlineIds = new Set(peers.map((p) => p.id));
+  const groupChats = Object.keys(s.chats)
+    .filter(isGroupRoomId)
+    .sort((a, b) => ((s.chats[b] ?? []).at(-1)?.at ?? 0) - ((s.chats[a] ?? []).at(-1)?.at ?? 0));
+  const currentCode = net.roomCode || savedRoomCode();
+  const crewRoom = currentCode ? groupRoomId(currentCode) : (groupChats[0] ?? "");
   const rooms = Array.from(
     new Set([
       ...peers.map((p) => p.id),
       ...Object.keys(s.peers),
-      ...Object.keys(s.chats).filter((id) => id !== "global"),
+      ...Object.keys(s.chats).filter((id) => id !== "global" && !isGroupRoomId(id)),
     ]),
   ).sort((a, b) => {
     const aa = onlineIds.has(a) ? 1 : 0;
@@ -144,7 +164,25 @@ function Chats() {
 
   return (
     <>
-      <GlobalComingSoon />
+      {crewRoom ? (
+        <button onClick={() => setRoom(crewRoom)} className="card pixel-corners-sm p-3 mb-3 w-full flex items-center gap-2.5 text-left px-btn">
+          <Hash className="w-4 h-4 text-accent shrink-0" />
+          <div className="flex-1 min-w-0">
+            <div className="font-mono text-[8px] tracking-wider text-paper">
+              CREW CHAT · {net.online ? `${peers.length + 1} ONLINE` : "OFFLINE"}
+            </div>
+            <div className="font-body text-base text-dust leading-snug">
+              Same QR/code room mein sab friends ek group chat mein baat kar sakte hain.
+            </div>
+          </div>
+          <span className="font-mono text-[7px] text-accent border-2 border-accent px-2 py-1 shrink-0">OPEN</span>
+        </button>
+      ) : (
+        <div className="card pixel-corners-sm p-3 mb-3 flex items-center gap-2.5">
+          <Hash className="w-4 h-4 text-dust shrink-0" />
+          <div className="font-body text-base text-dust">Group chat ke liye HOST QR banao ya existing room JOIN karo.</div>
+        </div>
+      )}
       <Connect status={status} statusDetail={statusDetail} peers={peers} />
 
       <Label right={<span className="font-mono text-[7.5px] text-dust">{peers.length} ONLINE{rooms.length ? ` · ${rooms.length} FRIENDS` : ""}</span>}>ROOMS</Label>
@@ -197,19 +235,6 @@ function Chats() {
   );
 }
 
-function GlobalComingSoon() {
-  return (
-    <div className="card pixel-corners-sm p-3 mb-3 flex items-center gap-2.5 opacity-80">
-      <Wifi className="w-4 h-4 text-dust shrink-0" />
-      <div className="flex-1 min-w-0">
-        <div className="font-mono text-[8px] tracking-wider text-paper">GLOBAL ROOM</div>
-        <div className="font-body text-base text-dust leading-snug">Public global chat — coming soon.</div>
-      </div>
-      <span className="font-mono text-[7px] tracking-wider text-accent border-2 border-accent px-2 py-1 shrink-0">COMING SOON</span>
-    </div>
-  );
-}
-
 function addMsg(prev: ReturnType<typeof useStore>["s"], room: string, m: ChatMsg) {
   const list = [...(prev.chats[room] ?? []), m].slice(-300);
   return { ...prev, chats: { ...prev.chats, [room]: list } };
@@ -223,7 +248,7 @@ function p2pErrorText(detail: string) {
   const map: Record<string, string> = {
     "relay-failed": "Signaling relays not reachable. Check internet and retry.",
     "identity-failed": "Secure identity failed. Retry.",
-    "peer-connect-failed": "Friend found, but direct connection failed. Try same Wi-Fi or hotspot.",
+    "peer-connect-failed": "Friend mil gaya, lekin direct route nahi bana. Same Wi-Fi/hotspot try karo; alag networks par dono phones mein TURN relay configure karke retry karo.",
     "decrypt-failed": "Room code mismatch. Enter the same code on both phones.",
     "handshake-failed": "Secure handshake failed. Enter the same code on both phones and retry.",
     "room-full": "Room is full. Create a new code.",
@@ -257,6 +282,8 @@ function Connect({
   const scanTimerRef = useRef(0);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showTurnSettings, setShowTurnSettings] = useState(false);
+  const [turnConfig, setTurnConfig] = useState(loadTurnConfig);
 
   const online = status === "online";
 
@@ -358,6 +385,32 @@ function Connect({
       setErr(e instanceof Error ? e.message : "Could not join room");
     }
     setBusy(false);
+  };
+
+  const retry = async () => {
+    const code = mode === "host" ? pairCode : mode === "join" ? joinCode.trim() : net.roomCode || savedRoomCode();
+    if (!code) return;
+    setErr("");
+    setBusy(true);
+    try {
+      await net.connect(code);
+      if (mode === "join") setJoinStarted(true);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not reconnect");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveNetworkSettings = () => {
+    try {
+      saveTurnConfig(turnConfig);
+      setTurnConfig(loadTurnConfig());
+      setErr("");
+      notify("TURN settings saved", "Reconnect both phones to apply them.", { kind: "info" });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Invalid TURN settings");
+    }
   };
 
   if (online) {
@@ -493,6 +546,9 @@ function Connect({
         <div className="mt-3 p-2.5 border-2 border-blood/60 bg-blood/10 font-body text-base text-blood leading-snug">
           <b>{p2pErrorText(statusDetail)}</b>
           {statusDetail && <div className="font-mono text-[7.5px] text-dust mt-1 break-words">{statusDetail}</div>}
+          <Btn variant="ghost" className="mt-2" onClick={retry} disabled={busy}>
+            {busy ? "RETRYING…" : "RETRY SAME ROOM"}
+          </Btn>
         </div>
       )}
 
@@ -510,8 +566,46 @@ function Connect({
       )}
 
       <div className="mt-3 pt-3 border-t-2 border-line font-body text-base text-dust leading-snug">
-        <b className="text-paper">Note:</b> To scan the QR, tap SCAN QR, or simply type the 6-digit code shown on the host's screen.
+        <b className="text-paper">Note:</b> Same QR/code ko sab group members scan karein. Connection NAT/network par depend karti hai; TURN relay settings restrictive networks mein madad kar sakti hain.
       </div>
+      <button onClick={() => setShowTurnSettings((v) => !v)} className="mt-3 w-full text-left font-mono text-[8px] tracking-wider text-accent">
+        {showTurnSettings ? "HIDE" : "NETWORK OPTIONS · TURN RELAY"}
+      </button>
+      {showTurnSettings && (
+        <div className="mt-2 space-y-2 border-t-2 border-line pt-3">
+          <p className="font-body text-base text-dust leading-snug">
+            Agar peer milta hai lekin direct connection fail hota hai, apne TURN provider ke URLs/credentials yahan dalo. Ye settings isi device par save hongi; room ke har phone par configure karna hoga.
+          </p>
+          <input
+            value={turnConfig.urls}
+            onChange={(e) => setTurnConfig((v) => ({ ...v, urls: e.target.value }))}
+            placeholder="turn:server:3478?transport=udp, turns:server:5349"
+            className="w-full bg-panel2 border-2 border-line2 p-2 font-mono text-[8px] text-paper"
+            aria-label="TURN server URLs"
+          />
+          <input
+            value={turnConfig.username}
+            onChange={(e) => setTurnConfig((v) => ({ ...v, username: e.target.value }))}
+            placeholder="TURN username"
+            className="w-full bg-panel2 border-2 border-line2 p-2 font-mono text-[8px] text-paper"
+            aria-label="TURN username"
+          />
+          <input
+            value={turnConfig.credential}
+            onChange={(e) => setTurnConfig((v) => ({ ...v, credential: e.target.value }))}
+            placeholder="TURN credential"
+            type="password"
+            className="w-full bg-panel2 border-2 border-line2 p-2 font-mono text-[8px] text-paper"
+            aria-label="TURN credential"
+          />
+          <div className="flex gap-2">
+            <Btn full onClick={saveNetworkSettings}>SAVE TURN</Btn>
+            <Btn variant="ghost" full onClick={() => { setTurnConfig({ urls: "", username: "", credential: "" }); saveTurnConfig({ urls: "", username: "", credential: "" }); }}>
+              CLEAR
+            </Btn>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -527,8 +621,9 @@ function Room({ id, peers, back }: { id: string; peers: PeerInfo[]; back: () => 
   const p = peers.find((x) => x.id === id);
   const meta = s.peers[id];
   const isGlobal = id === "global";
-  const online = isGlobal || !!p;
-  const name = isGlobal ? "CALIFLEX GLOBAL" : (p?.name ?? meta?.name ?? "Friend");
+  const isGroup = isGroupRoomId(id);
+  const online = isGlobal ? net.online : isGroup ? net.online && groupRoomId(net.roomCode) === id : !!p;
+  const name = isGlobal ? "CALIFLEX GLOBAL" : isGroup ? `CREW · ${id.slice("group:".length)}` : (p?.name ?? meta?.name ?? "Friend");
   const handle = p?.handle ?? meta?.handle ?? "?";
 
   useEffect(() => {
@@ -575,11 +670,11 @@ function Room({ id, peers, back }: { id: string; peers: PeerInfo[]; back: () => 
         <button onClick={back} className="px-btn -ml-1 p-1 text-dust hover:text-accent" aria-label="Back">
           <ArrowLeft className="w-5 h-5" />
         </button>
-        {isGlobal ? <Hash className="w-5 h-5 text-accent shrink-0" /> : <Avatar name={name} size={34} ring={online ? "var(--mint)" : "var(--line2)"} />}
+        {isGlobal || isGroup ? <Hash className="w-5 h-5 text-accent shrink-0" /> : <Avatar name={name} size={34} ring={online ? "var(--mint)" : "var(--line2)"} />}
         <div className="flex-1 min-w-0">
           <div className="font-body text-lg text-paper truncate leading-tight">{name}</div>
           <div className="font-mono text-[7px] text-dust truncate">
-            {isGlobal ? "SAB CONNECTED PEERS KO JAYEGA" : `@${handle} · ${online ? "ONLINE · DIRECT P2P" : "OFFLINE"}`}
+            {isGlobal ? "SAB CONNECTED PEERS KO JAYEGA" : isGroup ? `${peers.length + 1} MEMBERS · ${online ? "ONLINE · P2P MESH" : "OFFLINE"}` : `@${handle} · ${online ? "ONLINE · DIRECT P2P" : "OFFLINE"}`}
           </div>
         </div>
         <button onClick={clearRoom} className="px-btn text-dust hover:text-blood p-1" aria-label="Clear">
@@ -595,7 +690,7 @@ function Room({ id, peers, back }: { id: string; peers: PeerInfo[]; back: () => 
         )}
         {msgs.length === 0 && <div className="text-center font-body text-lg text-dust py-10">Empty room. Send the first message.</div>}
         {msgs.map((m) => (
-          <Bubble key={m.id} m={m} isGlobal={isGlobal} peer={peers.find((x) => x.id === m.from)} />
+          <Bubble key={m.id} m={m} isGroup={isGroup || isGlobal} peer={peers.find((x) => x.id === m.from)} />
         ))}
         {typing && <div className="font-mono text-[8px] text-dust blink">TYPING…</div>}
         <div ref={end} />
@@ -642,7 +737,7 @@ function Room({ id, peers, back }: { id: string; peers: PeerInfo[]; back: () => 
   );
 }
 
-function Bubble({ m, isGlobal, peer }: { m: ChatMsg; isGlobal: boolean; peer?: PeerInfo }) {
+function Bubble({ m, isGroup, peer }: { m: ChatMsg; isGroup: boolean; peer?: PeerInfo }) {
   const mine = !!m.mine;
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
@@ -654,9 +749,9 @@ function Bubble({ m, isGlobal, peer }: { m: ChatMsg; isGlobal: boolean; peer?: P
   }, [m.imgId]);
   return (
     <div className={cn("flex gap-2 rise", mine && "justify-end")}>
-      {!mine && isGlobal && peer && <Avatar name={peer.name} size={26} />}
+      {!mine && isGroup && peer && <Avatar name={peer.name} size={26} />}
       <div className={cn("max-w-[80%] px-3 py-2 border-2", mine ? "bg-accent text-onaccent border-accent" : "bg-panel2 border-line")}>
-        {!mine && isGlobal && peer && <div className="font-mono text-[7px] text-accent mb-0.5">{peer.name.split(" ")[0].toUpperCase()}</div>}
+        {!mine && isGroup && peer && <div className="font-mono text-[7px] text-accent mb-0.5">{peer.name.split(" ")[0].toUpperCase()}</div>}
         {m.imgId && (url ? <img src={url} alt="" className="max-w-full pixelated mb-1" /> : <div className="font-mono text-[8px] opacity-60 mb-1">LOADING…</div>)}
         {m.text && <div className="font-body text-lg leading-tight break-words">{m.text}</div>}
         <div className={cn("font-mono text-[6.5px] mt-0.5 text-right", mine ? "opacity-70" : "text-dust")}>{clock(m.at)}</div>

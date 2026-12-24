@@ -11,6 +11,7 @@
 
 import { getRelaySockets, joinRoom } from "trystero";
 import type { MessageAction, Room } from "trystero";
+import { isGroupRoomId, loadTurnConfig, turnIceServer } from "./chatConfig";
 
 export type Wire =
   | { t: "hello"; id: string; name: string; handle: string; city?: string; state?: string; xp?: number }
@@ -141,16 +142,18 @@ class P2P {
     this.close();
     const gen = ++this.joinGen;
     this.roomCode = c;
+    rememberRoom(c);
     this.setStatus("waiting");
 
     let room: Room;
     try {
+      const turn = turnIceServer(loadTurnConfig());
       room = joinRoom(
         {
           appId: APP_ID,
           password: `califlex:${c}`,
           relayConfig: { urls: RELAY_URLS, redundancy: RELAY_URLS.length, warnOnRelayFailure: false },
-          rtcConfig: { iceServers: ICE_SERVERS },
+          rtcConfig: { iceServers: turn ? [...ICE_SERVERS, turn] : ICE_SERVERS },
         },
         `cf-${c}`,
       );
@@ -258,7 +261,7 @@ class P2P {
   /* ---------------- send ---------------- */
   send(w: Wire) {
     if (!this.action) return false;
-    if (w.t === "chat" && w.to && w.to !== "global") {
+    if (w.t === "chat" && w.to && w.to !== "global" && !isGroupRoomId(w.to)) {
       const targets = this.transports.get(w.to);
       if (!targets || targets.size === 0) return false;
       let sent = false;
@@ -326,6 +329,8 @@ export function clearSavedRoomCode() {
     /* ignore */
   }
 }
+
+export { groupRoomId, isGroupRoomId, loadTurnConfig, saveTurnConfig } from "./chatConfig";
 
 export const net = new P2P();
 

@@ -1,7 +1,7 @@
 {
   "name": "califlex",
   "private": true,
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "CaliFlex - AI Rep Arena. Open-source, AI-verified push-up, squat and step counter with anti-cheat rep engine, challenges, ranks and direct P2P chat. On-device pose AI, no accounts, no servers.",
   "type": "module",
   "engines": {
@@ -37,7 +37,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test:engine": "esbuild tests/repEngine.test.ts --bundle --platform=node --outfile=node_modules/.cache/califlex-test.cjs --log-level=error && node node_modules/.cache/califlex-test.cjs && esbuild tests/repEngine2.test.ts --bundle --platform=node --outfile=node_modules/.cache/califlex-test2.cjs --log-level=error && node node_modules/.cache/califlex-test2.cjs",
+    "test:engine": "esbuild tests/repEngine.test.ts --bundle --platform=node --outfile=node_modules/.cache/califlex-test.cjs --log-level=error && node node_modules/.cache/califlex-test.cjs && esbuild tests/repEngine2.test.ts --bundle --platform=node --outfile=node_modules/.cache/califlex-test2.cjs --log-level=error && node node_modules/.cache/califlex-test2.cjs && esbuild tests/chatConfig.test.ts --bundle --platform=node --outfile=node_modules/.cache/califlex-chat-test.cjs --log-level=error && node node_modules/.cache/califlex-chat-test.cjs",
     "android:sync": "npm run build && cap sync android",
     "android:apk": "npm run android:sync && cd android && gradlew.bat assembleDebug"
   },

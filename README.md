@@ -44,6 +44,12 @@ Every push to `main` runs the [`Android APK`](.github/workflows/android.yml) wor
 2. **Tap PUSH-UPS, SQUATS or RUN / STEPS** in Train. The pose model feeds the rep engine; every clean rep updates XP, sound, voice and feedback toasts. Bad reps are rejected with a reason (depth, tempo, body line).
 3. **Open Arena** to join or create challenges, track leaderboards and send friend duels. **Connect a friend** from Social with a 6-digit code or QR to chat P2P.
 
+### Crew chat and reconnecting
+
+- Share one Social QR/code with everyone in a crew; peers who join the same room can use its **Crew Chat**. Chat history is saved locally on each phone and stays visible while friends are offline. There is no server-side message history or offline delivery; peers need to be online together for new messages.
+- The app remembers the last room and tries to reconnect when Social opens, so scanning again is normally unnecessary. **Disconnect** deliberately clears auto-reconnect.
+- WebRTC uses public STUN servers by default. Some mobile/carrier NATs require TURN; open **Network Options · TURN Relay** in Social and enter a TURN provider's URLs and credentials on each phone, then retry. TURN traffic is encrypted by WebRTC, but the TURN provider can observe connection metadata.
+
 ### Rep counting pipeline
 
 ```mermaid
