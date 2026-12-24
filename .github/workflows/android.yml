@@ -121,10 +121,10 @@ jobs:
         run: |
           NOTES="Auto-built debug APK from the latest main branch. Android 8.0+ (minSdk 26). Enable 'Install unknown apps' on your phone to sideload. Built after all rep engine tests passed."
           if gh release view latest > /dev/null 2>&1; then
-            gh release edit latest --title "CaliFlex - Latest APK" --notes "$NOTES"
+            gh release edit latest --title "CaliFlex - Latest APK" --notes "$NOTES" --latest
             gh release upload latest out/CaliFlex.apk --clobber
           else
-            gh release create latest out/CaliFlex.apk --title "CaliFlex - Latest APK" --notes "$NOTES" --target "$GITHUB_SHA"
+            gh release create latest out/CaliFlex.apk --title "CaliFlex - Latest APK" --notes "$NOTES" --target "$GITHUB_SHA" --latest
           fi
 
       - name: Publish versioned release (v* tag)
