@@ -190,7 +190,7 @@ function Chats() {
       <div className="mt-3 pixel-corners bg-panel border-2 border-line p-3 flex items-start gap-2.5">
         <WifiOff className="w-4 h-4 text-accent shrink-0 mt-0.5" />
         <span className="font-body text-base text-dust leading-snug">
-          <b className="text-paper">How it works:</b> messages go straight to your friend's phone (WebRTC, end-to-end encrypted) and are never stored on any server. Works on different Wi-Fi or mobile data — both phones just need internet. Chats and photos stay on this device only.
+          <b className="text-paper">How it works:</b> messages go straight to your friend's phone (WebRTC, end-to-end encrypted) and are never stored on any server. Works on different Wi-Fi or mobile data — both phones just need internet. Friends, chats and photos is device par save rehte hain — friend offline ho to bhi history dikhti hai, aur wo online aate hi message bhej sakte ho.
         </span>
       </div>
     </>
