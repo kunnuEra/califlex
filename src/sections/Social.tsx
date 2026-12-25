@@ -248,7 +248,7 @@ function p2pErrorText(detail: string) {
   const map: Record<string, string> = {
     "relay-failed": "Signaling relays not reachable. Check internet and retry.",
     "identity-failed": "Secure identity failed. Retry.",
-    "peer-connect-failed": "Your friend was found, but a direct connection could not be established. Try the same Wi-Fi or a hotspot. If you're on different networks, configure a TURN relay on both phones and try again.",
+    "peer-connect-failed": "Your friend was found, but no connection route worked. Retry, switch to Wi-Fi/hotspot, or add your own TURN relay in Network Options.",
     "decrypt-failed": "Room code mismatch. Enter the same code on both phones.",
     "handshake-failed": "Secure handshake failed. Enter the same code on both phones and retry.",
     "room-full": "Room is full. Create a new code.",
@@ -566,7 +566,7 @@ function Connect({
       )}
 
       <div className="mt-3 pt-3 border-t-2 border-line font-body text-base text-dust leading-snug">
-        <b className="text-paper">Tip:</b> Share the same QR code with everyone in your group. Connections depend on the network; a TURN relay can help on networks that block direct connections.
+        <b className="text-paper">Tip:</b> Share the same QR code with everyone in your group. Free TURN relays are used automatically when a direct connection is blocked by the network.
       </div>
       <button onClick={() => setShowTurnSettings((v) => !v)} className="mt-3 w-full text-left font-mono text-[8px] tracking-wider text-accent">
         {showTurnSettings ? "HIDE" : "NETWORK OPTIONS · TURN RELAY"}
@@ -574,7 +574,7 @@ function Connect({
       {showTurnSettings && (
         <div className="mt-2 space-y-2 border-t-2 border-line pt-3">
           <p className="font-body text-base text-dust leading-snug">
-            If someone is found but the direct connection fails, enter your TURN provider's URLs and credentials here. These settings are saved on this device; each phone in the room needs its own TURN configuration.
+            CaliFlex already tries free public TURN relays automatically. Add your own TURN provider's URLs and credentials here for a private or dedicated relay. Settings stay on this device; each phone in the room needs its own TURN configuration.
           </p>
           <input
             value={turnConfig.urls}

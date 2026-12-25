@@ -130,7 +130,7 @@ Rejection reasons surface through `EngineState.feedback` and the Counter overlay
 
 ## 4. P2P networking (`src/lib/p2p.ts`)
 
-CaliFlex uses [Trystero](https://github.com/dmotz/trystero) (MIT) with the default **Nostr** strategy: peers find each other through public Nostr relays, then open direct WebRTC data channels. No project server, no PC and no port forwarding are required.
+CaliFlex uses [Trystero](https://github.com/dmotz/trystero) (MIT) with the **Nostr** strategy: peers find each other through 12 public Nostr relays, then open direct WebRTC data channels. If a direct route fails (strict carrier NAT/CGNAT), ICE falls back to built-in public TURN relays, and a user-configured TURN relay can be appended via Network Options. No project server, no PC and no port forwarding are required.
 
 | Parameter | Value |
 |---|---|
@@ -141,6 +141,8 @@ CaliFlex uses [Trystero](https://github.com/dmotz/trystero) (MIT) with the defau
 | QR payload | `CALIFLEX-PAIR:<6 digits>` |
 | Valid code format | `/^\d{6}$/` |
 | Security context | Required (HTTPS, localhost, or Capacitor `https://localhost`) |
+| Signaling relays | 12 public Nostr relays (`relayConfig.urls`) |
+| ICE servers | 7 public STUN + 3 public TURN (UDP/TCP 3478); optional user TURN appended |
 
 ```mermaid
 sequenceDiagram
@@ -258,7 +260,8 @@ The `docs/` folder is a self-contained static site (`docs/index.html`, `docs/.no
 
 ## 8. Limitations
 
-- **No TURN relay.** Trystero uses STUN + public Nostr signaling only. Symmetric NAT / strict corporate firewalls (roughly 10–15% of pairs) may fail to establish a data channel. Adding a TURN server (for example coturn) is the fix.
+- **Public TURN is best-effort.** Direct connections use STUN; when a direct route fails the app falls back to free public TURN relays (UDP + TCP 3478). Those credentials belong to third parties and may rotate or be unreachable on some carriers. Add your own TURN relay in **Network Options** for guaranteed connectivity (for example self-hosted coturn). Relay providers can observe connection metadata, but WebRTC traffic stays DTLS-encrypted.
+- **Legacy WebView polyfills.** `index.html` polyfills `Promise.withResolvers`, `AbortSignal.any`, `crypto.randomUUID` and `Array.prototype.toSorted` so older Android System WebViews (Chromium < 119) can run Trystero.
 - **Global room and global weekly leaderboard are placeholders.** Both are labeled COMING SOON in the UI; they need a shared backend or relayed mesh, which the project intentionally avoids today.
 - **`BarcodeDetector` support varies.** In-app QR scanning works in Chromium-based browsers/WebViews that expose it; elsewhere the user types the 6-digit code.
 - **Absolute asset paths.** `src/lib/pose.ts` assumes the app is served from the origin root (see §2). Sub-path hosting needs `BASE_URL`-relative paths.
@@ -272,7 +275,7 @@ Run before every commit or PR:
 
 ```bash
 npx tsc --noEmit -p .   # type check
-npm run test:engine     # rep engine 14/14
+npm run test:engine     # rep engine + chat/TURN config tests
 npm run build           # single-file production build
 npm run android:sync    # build + cap sync (when touching android/ or config)
 ```

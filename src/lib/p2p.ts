@@ -58,6 +58,10 @@ const RELAY_URLS = [
   "wss://relay.ditto.pub",
   "wss://nostr-01.yakihonne.com",
   "wss://relay.nostr.net",
+  "wss://relay.primal.net",
+  "wss://relay.snort.social",
+  "wss://nos.lol",
+  "wss://nostr.data.haus",
 ];
 
 const ICE_SERVERS: RTCIceServer[] = [
@@ -68,6 +72,31 @@ const ICE_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun4.l.google.com:19302" },
   { urls: "stun:stun.cloudflare.com:3478" },
   { urls: "stun:stun.nextcloud.com:443" },
+];
+
+/**
+ * Public TURN relays. Direct WebRTC works on most networks using STUN, but
+ * carrier CGNAT / strict Wi-Fi often blocks peer-to-peer UDP — then these
+ * relay the already DTLS-encrypted data channel so chat still connects.
+ * UDP + TCP variants are included because some mobile networks block UDP.
+ * A user-configured TURN server (Network Options) is added on top of these.
+ */
+const PUBLIC_TURN_SERVERS: RTCIceServer[] = [
+  {
+    urls: ["turn:turn.quickblox.com:3478?transport=udp", "turn:turn.quickblox.com:3478?transport=tcp"],
+    username: "quickblox",
+    credential: "baccb97ba2d92d71e26eb9886da5f1e0",
+  },
+  {
+    urls: ["turn:crewlink.guus.info:3478?transport=udp", "turn:crewlink.guus.info:3478?transport=tcp"],
+    username: "M9DRVaByiujoXeuYAAAG",
+    credential: "TpHR9HQNZ8taxjb3",
+  },
+  {
+    urls: ["turn:turn.bettercrewl.ink:3478?transport=udp", "turn:turn.bettercrewl.ink:3478?transport=tcp"],
+    username: "M9DRVaByiujoXeuYAAAG",
+    credential: "TpHR9HQNZ8taxjb3",
+  },
 ];
 
 export function relayStats() {
@@ -148,12 +177,15 @@ class P2P {
     let room: Room;
     try {
       const turn = turnIceServer(loadTurnConfig());
+      const iceServers = turn
+        ? [...ICE_SERVERS, ...PUBLIC_TURN_SERVERS, turn]
+        : [...ICE_SERVERS, ...PUBLIC_TURN_SERVERS];
       room = joinRoom(
         {
           appId: APP_ID,
           password: `califlex:${c}`,
           relayConfig: { urls: RELAY_URLS, redundancy: RELAY_URLS.length, warnOnRelayFailure: false },
-          rtcConfig: { iceServers: turn ? [...ICE_SERVERS, turn] : ICE_SERVERS },
+          rtcConfig: { iceServers },
         },
         `cf-${c}`,
       );

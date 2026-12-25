@@ -48,7 +48,7 @@ Every push to `main` runs the [`Android APK`](.github/workflows/android.yml) wor
 
 - Share one Social QR/code with everyone in a crew; peers who join the same room can use its **Crew Chat**. Chat history is saved locally on each phone and stays visible while friends are offline. There is no server-side message history or offline delivery; peers need to be online together for new messages.
 - The app remembers the last room and tries to reconnect when Social opens, so scanning again is normally unnecessary. **Disconnect** deliberately clears auto-reconnect.
-- WebRTC uses public STUN servers by default. Some mobile/carrier NATs require TURN; open **Network Options · TURN Relay** in Social and enter a TURN provider's URLs and credentials on each phone, then retry. TURN traffic is encrypted by WebRTC, but the TURN provider can observe connection metadata.
+- WebRTC tries direct connections with public STUN servers first and automatically falls back to free public TURN relays (UDP + TCP) when a direct route fails. For a dedicated/private relay, open **Network Options · TURN Relay** in Social and enter a TURN provider's URLs and credentials on both phones; manual TURN is appended to the built-in relays. TURN traffic is encrypted by WebRTC, but relay providers can observe connection metadata.
 
 ### Rep counting pipeline
 
@@ -83,7 +83,7 @@ sequenceDiagram
 
 - The host shows a QR payload `CALIFLEX-PAIR:123456` plus the 6-digit code; the joiner scans it (where `BarcodeDetector` is available) or types the code.
 - Rooms are namespaced `cf-<code>` under app id `califlex-p2p-v1` with room password `califlex:<code>`.
-- No TURN server is configured, so roughly 10–15% of symmetric-NAT/strict-firewall pairs may not connect. See [Architecture → Limitations](docs/ARCHITECTURE.md#limitations).
+- Signaling uses 12 public Nostr relays. ICE uses 7 public STUN servers plus 3 public TURN servers (UDP + TCP 3478), so strict-NAT/carrier pairs can connect through a relay when a direct route fails. Public TURN credentials are best-effort; add your own TURN in **Network Options** for guaranteed connectivity. See [Architecture → Limitations](docs/ARCHITECTURE.md#limitations).
 
 ## Tech stack
 
@@ -201,7 +201,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full data-flow and thre
 - [ ] Global room chat (currently shown as COMING SOON in-app)
 - [ ] Global weekly leaderboard (currently shown as COMING SOON in-app)
 - [ ] Sponsored challenges and reward settlement flow
-- [ ] TURN relay fallback for strict NAT networks
+- [x] Automatic TURN relay fallback for strict NAT networks (plus manual TURN option)
 - [ ] Release-signed APK (keystore in CI secrets) and Play Store track
 - [ ] iOS build
 

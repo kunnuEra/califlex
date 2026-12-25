@@ -15,6 +15,39 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Older Android WebViews can miss APIs that Trystero uses at runtime.
+      if (typeof Promise.withResolvers !== "function") {
+        Promise.withResolvers = function () {
+          var resolve, reject;
+          var promise = new Promise(function (res, rej) { resolve = res; reject = rej; });
+          return { promise: promise, resolve: resolve, reject: reject };
+        };
+      }
+      if (typeof AbortSignal.any !== "function") {
+        AbortSignal.any = function (signals) {
+          var controller = new AbortController();
+          for (var i = 0; i < signals.length; i++) {
+            var signal = signals[i];
+            if (signal.aborted) { controller.abort(signal.reason); break; }
+            signal.addEventListener("abort", function () { controller.abort(this.reason); }, { once: true });
+          }
+          return controller.signal;
+        };
+      }
+      if (typeof crypto.randomUUID !== "function") {
+        crypto.randomUUID = function () {
+          var b = crypto.getRandomValues(new Uint8Array(16));
+          b[6] = (b[6] & 15) | 64;
+          b[8] = (b[8] & 63) | 128;
+          var h = Array.from(b, function (x) { return x.toString(16).padStart(2, "0"); }).join("");
+          return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
+        };
+      }
+      if (!Array.prototype.toSorted) {
+        Array.prototype.toSorted = function (compareFn) { return this.slice().sort(compareFn); };
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
